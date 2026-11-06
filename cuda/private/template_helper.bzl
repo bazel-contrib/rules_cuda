@@ -105,6 +105,7 @@ def _generate_build_impl(repository_ctx, libpath, components, is_cuda_repo, is_d
             template_content.append(repository_ctx.read(frag))
 
     if is_cuda_repo and is_deliverable:  # generate `@cuda//BUILD` for CTK with deliverables
+        defined_targets = {}
         for comp in components:
             for target in REGISTRY[comp]:
                 if not _component_owns_cuda_repo_alias(comp, target, components):
@@ -112,9 +113,23 @@ def _generate_build_impl(repository_ctx, libpath, components, is_cuda_repo, is_d
                 repo = components[comp]
                 line = 'alias(name = "{target}", actual = "{repo}//:{target}")'.format(target = target, repo = repo)
                 template_content.append(line)
+                defined_targets[target] = True
 
             # add an empty line to separate aliased targets from different components
             template_content.append("")
+
+        # Keep labels and CcInfo available for optional consumers. Missing
+        # headers/libraries fail only when used; missing tools fail when executed.
+        dummy_files = ["nvcc", "nvlink", "ptxas", "bin2c", "fatbinary", "cicc", "link.stub", "libdevice.10.bc"]
+        for targets in REGISTRY.values():
+            for target in targets:
+                if target in defined_targets:
+                    continue
+                dummy = target if target in dummy_files else "dummy"
+                if target == "compiler_root":
+                    dummy = "link.stub"
+                template_content.append('alias(name = "{}", actual = "@rules_cuda//cuda/dummy:{}")'.format(target, dummy))
+                defined_targets[target] = True
 
     template_content = "\n".join(template_content)
 
@@ -342,7 +357,7 @@ def _generate_toolchain_clang_build(repository_ctx, cuda, clang_path_or_label):
     cuda_h_line = ""
     if cuda.path:  # local installation
         cuda_path_for_subst = _to_forward_slash(cuda.path)
-    elif repository_ctx.attr.components_mapping:  # scattered components
+    elif "cudart" in repository_ctx.attr.components_mapping:  # scattered components
         cuda_h_line = 'cuda_h = "//:cuda.h",'
     else:  # cuda toolkit not found
         cuda_path_for_subst = "cuda-not-found"
