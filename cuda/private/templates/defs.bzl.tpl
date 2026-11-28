@@ -21,19 +21,6 @@ def if_cuda_clang(if_true, if_false = []):
         "//conditions:default": if_false,
     })
 
-def additional_header_deps(component_name):
-    if component_name == "cudart":
-        return if_deliverable_cuda_toolkit([
-            "@cuda//:nvcc_headers",
-            "@cuda//:cccl_headers",
-        ]) + if_deliverable_cuda_toolkit(if_cuda_toolkit_version_ge((13, 0), [
-            "@cuda//:crt_headers",
-        ])) + if_deliverable_cuda_toolkit(if_cuda_clang([
-            "@cuda//:curand_headers",
-        ]))
-
-    return []
-
 def any_or_first(*paths):
     exists = native.glob(paths, allow_empty = True)
     if exists:
