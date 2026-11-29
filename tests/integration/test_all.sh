@@ -135,8 +135,9 @@ EOF
 pushd "$this_dir/toolchain_redist_json_rdc_culibos"
     for spec in 12.8.1:cuda_cudart_ 13.0.1:cuda_culibos_; do
         IFS=: read -r version culibos_owner <<< "$spec"
-        dlink_inputs=$(env -u CUDA_REDIST_VERSION_OVERRIDE bazel aquery 'mnemonic("CudaDeviceLink", //:kernel_lib)' \
-            --enable_bzlmod --@rules_cuda//cuda:version="$version" --output=text | grep 'Inputs: ')
+        # nvcc device links in a CudaDeviceLink action, clang in one nvlink action per arch.
+        dlink_inputs=$(env -u CUDA_REDIST_VERSION_OVERRIDE bazel aquery 'mnemonic("CudaDeviceLink|nvlink", //:kernel_lib)' \
+            --enable_bzlmod --@rules_cuda//cuda:archs=sm_80 --@rules_cuda//cuda:version="$version" --output=text | grep 'Inputs: ')
         if ! grep -q "${culibos_owner}[^ ,]*/libculibos\.a" <<< "$dlink_inputs"; then exit 1; fi
     done
     bazel clean && bazel shutdown
