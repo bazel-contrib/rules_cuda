@@ -19,6 +19,7 @@ cuda.redist_json(
         "crt",
         "cudart",
         "culibos",
+        "curand",
         "nvcc",
         "nvvm",
     ],
@@ -30,6 +31,7 @@ cuda.redist_json(
     components = [
         "cccl",
         "cudart",
+        "curand",
         "nvcc",
     ],
     platforms = ["linux-x86_64"],
