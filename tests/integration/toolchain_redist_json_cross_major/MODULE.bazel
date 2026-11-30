@@ -42,4 +42,4 @@ cuda.redist_json(
     version = "12.8.1",
 )
 cuda.toolkit(name = "cuda")
-use_repo(cuda, "cuda")
+use_repo(cuda, "cuda", "cuda_crt", "cuda_curand")

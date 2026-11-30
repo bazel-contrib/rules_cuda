@@ -187,7 +187,7 @@ def _detect_deliverable_cuda_toolkit(repository_ctx):
         ptxas_label = ptxas,
         cicc_label = cicc,
         libdevice_label = libdevice,
-        device_runtime_static_libs_labels = ["@cuda//:cuda_device_runtime_static_libs"],
+        device_runtime_static_libs_labels = ["//:cuda_device_runtime_static_libs"],
     )
 
 def detect_cuda_toolkit(repository_ctx):
@@ -251,12 +251,8 @@ def config_cuda_toolkit_and_nvcc(repository_ctx, cuda):
             is_deliverable = True,
         )
 
-    # Generate either a version-selecting facade or a concrete implementation.
-    if repository_ctx.attr.toolchain_repositories:
-        template_helper.generate_toolchain_facade(repository_ctx)
-    else:
-        template_helper.generate_defs_bzl(repository_ctx, cuda.version_major, cuda.version_minor, is_local_ctk == True)
-        template_helper.generate_toolchain_build(repository_ctx, cuda)
+    template_helper.generate_defs_bzl(repository_ctx, cuda.version_major, cuda.version_minor, is_local_ctk == True)
+    template_helper.generate_toolchain_build(repository_ctx, cuda)
 
 def detect_clang(repository_ctx):
     """Detect local clang installation.
@@ -309,19 +305,18 @@ def config_clang(repository_ctx, cuda, clang_path_or_label):
         cuda: The struct returned from `detect_cuda_toolkit`
         clang_path_or_label: Path or label to clang executable returned from `detect_clang`
     """
-    is_local_ctk = True
-
-    if len(repository_ctx.attr.components_mapping) != 0:
-        is_local_ctk = False
-
-    # The facade already declares its Clang toolchains.
-    if not repository_ctx.attr.toolchain_repositories:
-        template_helper.generate_toolchain_clang_build(repository_ctx, cuda, clang_path_or_label)
+    template_helper.generate_toolchain_clang_build(repository_ctx, cuda, clang_path_or_label)
 
 def config_disabled(repository_ctx):
     repository_ctx.symlink(Label("//cuda/private:templates/BUILD.toolchain_disabled"), "toolchain/disabled/BUILD")
 
 def _cuda_toolkit_impl(repository_ctx):
+    if repository_ctx.attr.toolchain_repositories:
+        template_helper.generate_facade_build(repository_ctx)
+        template_helper.generate_toolchain_facade(repository_ctx)
+        config_disabled(repository_ctx)
+        return
+
     cuda = detect_cuda_toolkit(repository_ctx)
     config_cuda_toolkit_and_nvcc(repository_ctx, cuda)
 
@@ -344,6 +339,9 @@ cuda_toolkit = repository_rule(
         ),
         "toolchain_repositories": attr.string_dict(
             doc = "Internal mapping from exact CUDA versions to repositories containing their toolchain implementations.",
+        ),
+        "toolchain_components": attr.string_list_dict(
+            doc = "Internal mapping from exact CUDA versions to the component names available in their toolchain repositories.",
         ),
     },
     configure = True,

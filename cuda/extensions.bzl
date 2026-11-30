@@ -1,6 +1,6 @@
 """Entry point for extensions used by bzlmod."""
 
-load("//cuda:platform_alias_extension.bzl", "platform_alias_repo")
+load("//cuda:platform_alias_extension.bzl", "platform_alias_repo", "version_alias_repo")
 load("//cuda/private:platforms.bzl", "SUPPORTED_PLATFORMS")
 load("//cuda/private:redist_json_helper.bzl", "redist_json_helper")
 load("//cuda/private:repositories.bzl", "cuda_component", "cuda_toolkit")
@@ -98,9 +98,6 @@ def _find_modules(module_ctx):
 def _module_tag_to_dict(t):
     return {attr: getattr(t, attr) for attr in dir(t)}
 
-def _platform_repos_attr(platform):
-    return platform.replace("-", "_") + "_repos"
-
 def _version_sort_key(version):
     prefix = version.split("-", 1)[0]
     parts = prefix.split(".")
@@ -177,63 +174,72 @@ def _impl(module_ctx):
     for component in components:
         cuda_component(**_module_tag_to_dict(component))
 
-    components_mapping = None
     redist_versions = []
+    declared_platforms = {}
     component_entries = {}
     for redist_json in redist_jsons:
         redist_version = _register_redist_components(module_ctx, redist_json, component_entries)
         if redist_version not in redist_versions:
             redist_versions.append(redist_version)
+        for platform in redist_json.platforms:
+            declared_platforms[platform] = True
 
+    redist_component_repos = {}
+    versioned_repos = {}
+    for entry in component_entries.values():
+        component_name = entry["component_name"]
+        platform = entry["platform"]
+        redist_version = entry["redist_version"]
+
+        redist_component_repos[component_name] = entry["repo_name"]
+        if component_name not in versioned_repos:
+            versioned_repos[component_name] = {}
+        if platform not in versioned_repos[component_name]:
+            versioned_repos[component_name][platform] = {}
+        versioned_repos[component_name][platform][redist_version] = entry["generated_repo_name"]
+
+    sorted_redist_versions = sorted(redist_versions, key = _version_sort_key)
+    per_version_component_repos = {}
     if len(component_entries) > 0:
-        components_mapping = {}
-        redist_components_mapping = {}
-        versioned_repos = {}
-        for entry in component_entries.values():
-            component_name = entry["component_name"]
-            platform = entry["platform"]
-            redist_version = entry["redist_version"]
-
-            redist_components_mapping[component_name] = entry["repo_name"]
-            if component_name not in versioned_repos:
-                versioned_repos[component_name] = {}
-            if platform not in versioned_repos[component_name]:
-                versioned_repos[component_name][platform] = {}
-            versioned_repos[component_name][platform][redist_version] = entry["generated_repo_name"]
-
-        for component_name in redist_components_mapping.keys():
-            component_platforms = [
-                platform
-                for platform in SUPPORTED_PLATFORMS
-                if platform in versioned_repos[component_name] and len(versioned_repos[component_name][platform]) > 0
-            ]
-
-            # Preserve pre-multi-version behavior for the simple case:
-            # if there is exactly one concrete repo, wire toolkit mapping directly.
-            if len(redist_versions) == 1 and len(component_platforms) == 1:
-                only_platform = component_platforms[0]
-                only_version = redist_versions[0]
-                only_repo = versioned_repos[component_name][only_platform].get(only_version)
-                if only_repo:
-                    components_mapping[component_name] = "@" + only_repo
-                    continue
-
-            # Build dictionaries mapping versions to repo names for each platform.
-            platform_repo_kwargs = {}
-            for platform in SUPPORTED_PLATFORMS:
-                platform_repo_kwargs[_platform_repos_attr(platform)] = {
-                    ver: versioned_repos[component_name][platform][ver]
-                    for ver in redist_versions
-                    if platform in versioned_repos[component_name] and ver in versioned_repos[component_name][platform]
+        default_redist_version = sorted_redist_versions[-1]
+        for redist_version in sorted_redist_versions:
+            version_label = redist_version.replace(".", "_").replace("-", "_")
+            per_version_component_repos[redist_version] = {}
+            for component_name in sorted(versioned_repos.keys()):
+                platform_repos = {
+                    platform: versioned_repos[component_name][platform][redist_version]
+                    for platform in SUPPORTED_PLATFORMS
+                    if platform in versioned_repos[component_name] and redist_version in versioned_repos[component_name][platform]
                 }
+                if not platform_repos:
+                    continue
+                if len(declared_platforms) == 1 and len(platform_repos) == 1:
+                    only_repo = platform_repos.values()[0]
+                    per_version_component_repos[redist_version][component_name] = "@" + only_repo
+                else:
+                    alias_name = "{}_{}".format(redist_component_repos[component_name], version_label)
+                    platform_alias_repo(
+                        name = alias_name,
+                        component_name = component_name,
+                        platform_repos = platform_repos,
+                    )
+                    per_version_component_repos[redist_version][component_name] = "@" + alias_name
 
-            platform_alias_repo(
-                name = redist_components_mapping[component_name],
+        # Expose lightweight per-component `@cuda_<comp>` facades for consumers that
+        # depend on a single library component (e.g. `@cuda_cublas`) directly.
+        for component_name in sorted(redist_component_repos.keys()):
+            component_version_repos = {
+                ver: per_version_component_repos[ver][component_name]
+                for ver in sorted_redist_versions
+                if component_name in per_version_component_repos[ver]
+            }
+            version_alias_repo(
+                name = redist_component_repos[component_name],
                 component_name = component_name,
-                versions = redist_versions,
-                **platform_repo_kwargs
+                version_repos = component_version_repos,
+                versions = sorted_redist_versions,
+                default_version = default_redist_version,
             )
-            components_mapping[component_name] = "@" + redist_components_mapping[component_name]
 
     registrations = {}
     for toolkit in toolkits:
@@ -249,40 +255,15 @@ def _impl(module_ctx):
             registrations[toolkit.name] = toolkit
 
     for _, toolkit in registrations.items():
-        if components_mapping != None:
-            sorted_redist_versions = sorted(redist_versions, key = _version_sort_key)
-
-            # Keep BUILD-time version checks and compiler inputs in the same release
-            # by generating one implementation repository per toolkit version.
+        if len(component_entries) > 0:
+            # Keep BUILD-time version checks, target ownership, and compiler inputs
+            # in the same release by generating one implementation repository per
+            # toolkit version.
             toolchain_repositories = {}
+            toolchain_components = {}
             for redist_version in sorted_redist_versions:
-                exact_components_mapping = {}
                 version_label = redist_version.replace(".", "_").replace("-", "_")
-                for component_name in redist_components_mapping.keys():
-                    component_platforms = [
-                        platform
-                        for platform in SUPPORTED_PLATFORMS
-                        if platform in versioned_repos[component_name] and redist_version in versioned_repos[component_name][platform]
-                    ]
-                    if len(component_platforms) == 0:
-                        continue
-                    elif len(component_platforms) == 1:
-                        exact_components_mapping[component_name] = "@" + versioned_repos[component_name][component_platforms[0]][redist_version]
-                    else:
-                        alias_name = "{}_{}_toolchain_{}".format(toolkit.name, component_name, version_label)
-                        platform_repo_kwargs = {}
-                        for platform in SUPPORTED_PLATFORMS:
-                            repos = {}
-                            if platform in versioned_repos[component_name] and redist_version in versioned_repos[component_name][platform]:
-                                repos[redist_version] = versioned_repos[component_name][platform][redist_version]
-                            platform_repo_kwargs[_platform_repos_attr(platform)] = repos
-                        platform_alias_repo(
-                            name = alias_name,
-                            component_name = component_name,
-                            versions = [redist_version],
-                            **platform_repo_kwargs
-                        )
-                        exact_components_mapping[component_name] = "@" + alias_name
+                exact_components_mapping = per_version_component_repos[redist_version]
 
                 toolchain_repo_name = "{}_toolchain_{}".format(toolkit.name, version_label)
                 cuda_toolkit(
@@ -291,6 +272,7 @@ def _impl(module_ctx):
                     version = redist_version,
                 )
                 toolchain_repositories[redist_version] = "@" + toolchain_repo_name
+                toolchain_components[redist_version] = sorted(exact_components_mapping.keys())
 
             # Use the highest declared release as the facade's default.
             toolkit_version = sorted_redist_versions[-1]
@@ -298,9 +280,9 @@ def _impl(module_ctx):
             # The facade selects an implementation using @rules_cuda//cuda:version.
             cuda_toolkit(
                 name = toolkit.name,
-                components_mapping = components_mapping,
                 version = toolkit_version,
                 toolchain_repositories = toolchain_repositories,
+                toolchain_components = toolchain_components,
             )
         else:
             cuda_toolkit(**_module_tag_to_dict(toolkit))

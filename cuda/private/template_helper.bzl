@@ -157,6 +157,93 @@ def _generate_build(repository_ctx, libpath, components = None, is_cuda_repo = T
 # Targets a generated `@cuda` repo defines besides the REGISTRY ones.
 _CUDA_REPO_TARGETS = ["cuda_all_files", "cuda_device_runtime_static_libs", "cuda_headers", "cuda_license"]
 
+_DUMMY_TARGETS = {
+    "nvcc": "@rules_cuda//cuda/dummy:nvcc",
+    "nvlink": "@rules_cuda//cuda/dummy:nvlink",
+    "ptxas": "@rules_cuda//cuda/dummy:ptxas",
+    "bin2c": "@rules_cuda//cuda/dummy:bin2c",
+    "fatbinary": "@rules_cuda//cuda/dummy:fatbinary",
+    "cicc": "@rules_cuda//cuda/dummy:cicc",
+    "link.stub": "@rules_cuda//cuda/dummy:link.stub",
+    "compiler_root": "@rules_cuda//cuda/dummy:link.stub",
+    "libdevice": "@rules_cuda//cuda/dummy:libdevice.10.bc",
+    "libdevice.10.bc": "@rules_cuda//cuda/dummy:libdevice.10.bc",
+}
+
+def _dummy_target_for(target):
+    return _DUMMY_TARGETS.get(target, "@rules_cuda//cuda/dummy:dummy")
+
+def _generate_facade_build(repository_ctx):
+    """Generate `@cuda//BUILD` for a version-selecting redistribution facade.
+
+    Every exposed target routes to the selected release's implementation
+    repository when that release provides it, and falls back to a dummy target
+    otherwise.
+    """
+    toolchain_repositories = repository_ctx.attr.toolchain_repositories
+    toolchain_components = repository_ctx.attr.toolchain_components
+    default_version = repository_ctx.attr.version
+    versions = sorted(toolchain_repositories.keys())
+
+    targets_by_version = {}
+    all_targets = {}
+    for version in versions:
+        version_targets = {target: True for target in _CUDA_REPO_TARGETS}
+        for comp in toolchain_components.get(version, []):
+            for target in REGISTRY[comp]:
+                version_targets[target] = True
+        targets_by_version[version] = version_targets
+        for target in version_targets:
+            all_targets[target] = True
+
+    fragments = [
+        Label("//cuda/private:templates/BUILD.cuda_shared"),
+        Label("//cuda/private:templates/BUILD.cuda_build_setting"),
+    ]
+    template_content = []
+    for frag in fragments:
+        template_content.append("# Generated from fragment " + str(frag))
+        template_content.append(repository_ctx.read(frag))
+
+    if len(versions) > 1:
+        template_content.extend([
+            'config_setting(name = "toolkit_version_is_{}", flag_values = {{"@rules_cuda//cuda:version": "{}"}})'.format(
+                _version_label(version),
+                version,
+            )
+            for version in versions
+        ])
+        template_content.append("")
+
+    for target in sorted(all_targets.keys()):
+        if len(versions) == 1:
+            repo = toolchain_repositories[default_version]
+            template_content.append('alias(name = "{}", actual = "{}//:{}")'.format(target, repo, target))
+        else:
+            lines = [
+                "alias(",
+                '    name = "{}",'.format(target),
+                "    actual = select({",
+            ]
+            for version in versions:
+                if target in targets_by_version[version]:
+                    actual = "{}//:{}".format(toolchain_repositories[version], target)
+                else:
+                    actual = _dummy_target_for(target)
+                lines.append('        ":toolkit_version_is_{}": "{}",'.format(_version_label(version), actual))
+            if target in targets_by_version[default_version]:
+                default_actual = "{}//:{}".format(toolchain_repositories[default_version], target)
+            else:
+                default_actual = _dummy_target_for(target)
+            lines.extend([
+                '        "//conditions:default": "{}",'.format(default_actual),
+                "    }),",
+                ")",
+            ])
+            template_content.append("\n".join(lines))
+
+    repository_ctx.file("BUILD", content = "\n".join(template_content) + "\n", executable = False)
+
 def _generate_disabled_build(repository_ctx):
     """Generate `@cuda//BUILD` when no CUDA Toolkit is found
 
@@ -487,9 +574,11 @@ def _nvcc_toolchain_declarations(repo, setting, host_os, version_label = ""):
     return declarations
 
 template_helper = struct(
+    dummy_target_for = _dummy_target_for,
     generate_build = _generate_build,
-    generate_disabled_build = _generate_disabled_build,
     generate_defs_bzl = _generate_defs_bzl,
+    generate_disabled_build = _generate_disabled_build,
+    generate_facade_build = _generate_facade_build,
     generate_redist_bzl = _generate_redist_bzl,
     generate_toolchain_build = _generate_toolchain_build,
     generate_toolchain_clang_build = _generate_toolchain_clang_build,
