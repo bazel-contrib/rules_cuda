@@ -1,6 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_cuda//cuda:defs.bzl", "cuda_library", "cuda_objects")
 
+package(default_visibility = ["//visibility:public"])
+
 cuda_objects(
     name = "a_objects",
     srcs = ["a.cu"],

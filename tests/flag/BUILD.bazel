@@ -1,6 +1,7 @@
 load("@rules_cuda//cuda:defs.bzl", "cuda_library")
 load(
     ":flag_validation_test.bzl",
+    "compile_dirs_test",
     "cuda_library_c_dbg_flag_test",
     "cuda_library_c_dbg_static_msvcrt_flag_test",
     "cuda_library_c_fastbuild_flag_test",
@@ -34,6 +35,20 @@ num_actions_test(
     target_under_test = "@rules_cuda_examples//basic:kernel",
     # 2 compiling, 2 lib, non-pic and pic respectively
     # num_actions = 4,
+)
+
+# pic and non-pic compiles of kernel.cu
+compile_dirs_test(
+    name = "cuda_library_compile_dirs_test",
+    num_compiles = 2,
+    target_under_test = "@rules_cuda_examples//basic:kernel",
+)
+
+# cuda_objects compiles a.cu four times: plain, pic, rdc and rdc pic
+compile_dirs_test(
+    name = "cuda_objects_compile_dirs_test",
+    num_compiles = 4,
+    target_under_test = "@rules_cuda_examples//rdc:a_objects",
 )
 
 cuda_library_flag_test(

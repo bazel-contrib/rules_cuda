@@ -15,6 +15,31 @@ num_actions_test = analysistest.make(
     },
 )
 
+def _compile_dirs_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    actions = analysistest.target_actions(env)
+
+    # nvcc --objdir-as-tempdir writes intermediates next to the object, so two
+    # compiles of one source (pic, rdc, ...) must not share an output directory.
+    compiles = {}
+    for action in actions:
+        if action.mnemonic != "CudaCompile":
+            continue
+        for output in action.outputs.to_list():
+            stem = output.basename.split(".")[0]
+            key = (output.dirname, stem)
+            asserts.false(env, key in compiles, "{} and {} share an output directory".format(compiles.get(key), output.path))
+            compiles[key] = output.path
+    asserts.equals(env, ctx.attr.num_compiles, len(compiles))
+    return analysistest.end(env)
+
+compile_dirs_test = analysistest.make(
+    _compile_dirs_test_impl,
+    attrs = {
+        "num_compiles": attr.int(mandatory = True),
+    },
+)
+
 def cuda_library_flag_test_impl(ctx):
     env = analysistest.begin(ctx)
     target_under_test = analysistest.target_under_test(env)

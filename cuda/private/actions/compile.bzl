@@ -58,18 +58,28 @@ def compile(
         basename_counter[basename] += 1
         src_and_indexed_basenames.append((src, basename, basename_index))
 
+    # pic and rdc objects of a source go to their own directory. With nvcc's
+    # --objdir-as-tempdir the intermediate files are written next to the object,
+    # and NVIDIA warns that compiling one source with different options in the
+    # same directory can fail or give wrong results when actions are not
+    # sandboxed.
+    variant_dir = "_".join([name for name, enabled in [("rdc", rdc), ("pic", pic)] if enabled])
+    obj_dir = "{}/{}".format(_prefix, ctx.attr.name)
+    if variant_dir:
+        obj_dir = "{}/{}".format(obj_dir, variant_dir)
+
     ret = []
     for src, basename, basename_index in src_and_indexed_basenames:
         filename = None
         filename = cuda_helper.get_artifact_name(cuda_toolchain, artifact_category_name, basename)
 
-        # Objects are placed in <_prefix>/<tgt_name>/<filename>.
+        # Objects are placed in <obj_dir>/<filename>, where obj_dir is <_prefix>/<tgt_name>[/<variant>].
         # For files with the same basename, say srcs = ["kernel.cu", "foo/kernel.cu", "bar/kernel.cu"], we get
-        # <_prefix>/<tgt_name>/0/kernel.<ext>, <_prefix>/<tgt_name>/1/kernel.<ext>, <_prefix>/<tgt_name>/2/kernel.<ext>.
+        # <obj_dir>/0/kernel.<ext>, <obj_dir>/1/kernel.<ext>, <obj_dir>/2/kernel.<ext>.
         # Otherwise, the index is not presented.
         if basename_counter[basename] > 1:
             filename = "{}/{}".format(basename_index, filename)
-        obj_file = actions.declare_file("{}/{}/{}".format(_prefix, ctx.attr.name, filename))
+        obj_file = actions.declare_file("{}/{}".format(obj_dir, filename))
         ret.append(obj_file)
 
         var = cuda_helper.create_compile_variables(
