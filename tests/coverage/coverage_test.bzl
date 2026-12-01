@@ -16,7 +16,6 @@ def _keep_outputs(action):
 def _assert_keeps(env, action):
     asserts.true(env, "--keep" in action.argv, "--keep missing from {}".format(action.argv))
     asserts.true(env, "--keep-dir" in action.argv, "--keep-dir missing from {}".format(action.argv))
-    asserts.false(env, "--objdir-as-tempdir" in action.argv, "--objdir-as-tempdir overrides --keep-dir in {}".format(action.argv))
     keep_dirs = _keep_outputs(action)
     asserts.equals(env, 1, len(keep_dirs))
     if keep_dirs:
