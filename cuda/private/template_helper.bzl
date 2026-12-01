@@ -96,7 +96,7 @@ def _generate_build_impl(repository_ctx, libpath, components, is_cuda_repo, is_d
     template_content = []
     if not is_cuda_repo or not is_deliverable:
         # Only components and local toolkits evaluate version-dependent fragments.
-        template_content.append('load("//:defs.bzl", "additional_header_deps", "any_or_first", "if_cuda_toolkit_version_ge", "if_local_cuda_toolkit")')
+        template_content.append('load("//:defs.bzl", "any_or_first", "if_cuda_clang", "if_cuda_toolkit_version_ge", "if_deliverable_cuda_toolkit", "if_local_cuda_toolkit")')
     for frag in fragments:
         if type(frag) == type(""):
             template_content.append(frag)

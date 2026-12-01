@@ -54,6 +54,18 @@ cc_import(
     target_compatible_with = ["@platforms//os:windows"],
 )
 
+_CUDART_ADDITIONAL_HEADER_DEPS = if_deliverable_cuda_toolkit(
+    [
+        "@cuda//:nvcc_headers",
+        "@cuda//:cccl_headers",
+    ] + if_cuda_toolkit_version_ge(
+        (13, 0),
+        ["@cuda//:crt_headers"],
+    ) + if_cuda_clang([
+        "@cuda//:curand_headers",
+    ]),
+)
+
 # Note: do not use this target directly, use the configurable label_flag
 # @rules_cuda//cuda:runtime instead.
 cc_library(
@@ -63,7 +75,7 @@ cc_library(
         "-lpthread",
         "-lrt",
     ]),
-    deps = additional_header_deps("cudart") + [
+    deps = _CUDART_ADDITIONAL_HEADER_DEPS + [
         ":%{component_name}_headers",
     ] + if_linux([
         ":cudart_so",
@@ -88,7 +100,7 @@ cc_library(
         "-lpthread",
         "-lrt",
     ]),
-    deps = additional_header_deps("cudart") + [":cudadevrt_a"],
+    deps = _CUDART_ADDITIONAL_HEADER_DEPS + [":cudadevrt_a"],
     # FIXME:
     # visibility = ["@rules_cuda//cuda:__pkg__"],
 )
@@ -115,7 +127,7 @@ cc_library(
         "-lrt",
     ]),
     target_compatible_with = ["@platforms//os:linux"],
-    deps = additional_header_deps("cudart") + [
+    deps = _CUDART_ADDITIONAL_HEADER_DEPS + [
         ":%{component_name}_headers",
         ":cudadevrt_a",
         ":cudart_static_and_so",
@@ -155,7 +167,7 @@ cc_import(
 
 cc_library(
     name = "cuda",
-    deps = additional_header_deps("cudart") + [
+    deps = _CUDART_ADDITIONAL_HEADER_DEPS + [
         ":%{component_name}_headers",
     ] + if_linux([
         ":cuda_so",
