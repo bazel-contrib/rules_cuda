@@ -1,0 +1,196 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cuda//cuda:defs.bzl", "cuda_library", "cuda_objects")
+load(
+    ":coverage_test.bzl",
+    "coverage_dep_only_test",
+    "coverage_disabled_test",
+    "coverage_force_pic_test",
+    "coverage_legacy_gcov_test",
+    "coverage_library_clang_test",
+    "coverage_library_nvcc_test",
+    "coverage_library_with_objects_test",
+    "coverage_llvm_covmap_test",
+    "coverage_objects_test",
+    "coverage_opt_nopic_test",
+    "coverage_unmatched_filter_test",
+    "coverage_windows_msvc_test",
+)
+
+cuda_library(
+    name = "lib",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.cuh"],
+    # Analysis-only fixture; building requires a real CUDA compiler.
+    tags = ["manual"],
+)
+
+cuda_library(
+    name = "lib_rdc",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.cuh"],
+    archs = ["sm_80"],
+    rdc = True,
+    tags = ["manual"],
+)
+
+cuda_objects(
+    name = "objs",
+    srcs = ["helper.cu"],
+    hdrs = ["helper.cuh"],
+    tags = ["manual"],
+)
+
+cuda_library(
+    name = "lib_with_objs_non_rdc",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.cuh"],
+    tags = ["manual"],
+    deps = [":objs"],
+)
+
+cuda_library(
+    name = "lib_with_objs_rdc",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.cuh"],
+    archs = ["sm_80"],
+    rdc = True,
+    tags = ["manual"],
+    deps = [":objs"],
+)
+
+cc_library(
+    name = "header_dep",
+    hdrs = ["dep_header.h"],
+    tags = ["manual"],
+)
+
+cuda_library(
+    name = "lib_with_header_dep",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.cuh"],
+    tags = ["manual"],
+    deps = [":header_dep"],
+)
+
+coverage_library_nvcc_test(
+    name = "coverage_library_nvcc_test",
+    expected_metadata_basenames = ["kernel.pic.gcno"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib",
+)
+
+coverage_library_nvcc_test(
+    name = "coverage_library_rdc_nvcc_test",
+    expected_metadata_basenames = ["kernel.rdc.pic.gcno"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib_rdc",
+)
+
+coverage_library_clang_test(
+    name = "coverage_library_clang_test",
+    expected_metadata_basenames = ["kernel.pic.gcno"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib",
+)
+
+coverage_library_clang_test(
+    name = "coverage_library_rdc_clang_test",
+    expected_metadata_basenames = ["kernel.rdc.pic.gcno"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib_rdc",
+)
+
+coverage_objects_test(
+    name = "coverage_objects_test",
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":objs",
+)
+
+coverage_library_with_objects_test(
+    name = "coverage_library_with_objects_non_rdc_test",
+    expected_metadata_basenames = [
+        "helper.pic.gcno",
+        "kernel.pic.gcno",
+    ],
+    expected_sources = [
+        "helper.cu",
+        "helper.cuh",
+        "kernel.cu",
+        "kernel.cuh",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib_with_objs_non_rdc",
+)
+
+coverage_library_with_objects_test(
+    name = "coverage_library_with_objects_rdc_test",
+    expected_metadata_basenames = [
+        "helper.rdc.pic.gcno",
+        "kernel.rdc.pic.gcno",
+    ],
+    expected_sources = [
+        "helper.cu",
+        "helper.cuh",
+        "kernel.cu",
+        "kernel.cuh",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib_with_objs_rdc",
+)
+
+coverage_force_pic_test(
+    name = "coverage_force_pic_test",
+    expected_metadata_basenames = ["kernel.pic.gcno"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib",
+)
+
+coverage_opt_nopic_test(
+    name = "coverage_opt_nopic_test",
+    expected_metadata_basenames = [
+        "kernel.gcno",
+        "kernel.pic.gcno",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib",
+)
+
+coverage_disabled_test(
+    name = "coverage_disabled_test",
+    target_under_test = ":lib",
+)
+
+coverage_unmatched_filter_test(
+    name = "coverage_unmatched_filter_test",
+    target_under_test = ":lib",
+)
+
+coverage_dep_only_test(
+    name = "coverage_dep_only_test",
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":lib_with_header_dep",
+)
+
+coverage_legacy_gcov_test(
+    name = "coverage_legacy_gcov_test",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_under_test = ":lib",
+)
+
+coverage_llvm_covmap_test(
+    name = "coverage_llvm_covmap_test",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_under_test = ":lib",
+)
+
+coverage_windows_msvc_test(
+    name = "coverage_windows_msvc_test",
+    target_compatible_with = ["@platforms//os:windows"],
+    target_under_test = ":lib",
+)
