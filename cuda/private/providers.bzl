@@ -100,6 +100,16 @@ if merged a single depset.
     },
 )
 
+CudaCoverageInfo = provider(
+    """Internal provider carrying per-variant coverage note (.gcno) files from `cuda_objects` to the consuming `cuda_library`.""",
+    fields = {
+        "gcno_files": "A depset of non-rdc, non-pic .gcno files.",
+        "pic_gcno_files": "A depset of non-rdc, pic .gcno files.",
+        "rdc_gcno_files": "A depset of rdc, non-pic .gcno files.",
+        "rdc_pic_gcno_files": "A depset of rdc, pic .gcno files.",
+    },
+)
+
 CudaToolkitInfo = provider(
     """Provides the information of CUDA Toolkit.""",
     fields = {

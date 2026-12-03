@@ -198,13 +198,15 @@ def _create_common_info(
         host_local_defines = [],
         host_compile_flags = [],
         toolchain_host_compile_flags = [],
+        dlink_toolchain_host_compile_flags = None,
         host_link_flags = [],
         ptxas_flags = [],
         transitive_cc_info = None,
         transitive_linking_contexts = [],
         cpp_copts = [],
         cpp_cxxopts = [],
-        cpp_linkopts = []):
+        cpp_linkopts = [],
+        code_coverage_enabled = False):
     """Constructor of the common object.
 
     Args:
@@ -224,12 +226,14 @@ def _create_common_info(
         host_local_defines: private `#define`s. Pass to host compiler. Will not be seen by downstream targets.
         host_compile_flags: flags pass to host compiler.
         toolchain_host_compile_flags: host flags coming from cc toolchain configuration.
+        dlink_toolchain_host_compile_flags: host flags from cc toolchain for device link actions (without coverage instrumentation).
         host_link_flags: flags pass to host linker.
         ptxas_flags: flags pass to `ptxas`.
         transitive_linking_contexts: `CcInfo.linking_context` extracted from `deps`
         cpp_copts: the `copts` fields from C++ configuration fragment
         cpp_cxxopts: the `cxxopts` fields from C++ configuration fragment
         cpp_linkopts: the `linkopts` fields from C++ configuration fragment
+        code_coverage_enabled: whether code coverage instrumentation is enabled for this target.
     """
     return struct(
         cuda_archs_info = cuda_archs_info,
@@ -247,6 +251,9 @@ def _create_common_info(
         host_local_defines = host_local_defines,
         host_compile_flags = host_compile_flags,
         toolchain_host_compile_flags = toolchain_host_compile_flags,
+        dlink_toolchain_host_compile_flags = (
+            dlink_toolchain_host_compile_flags if dlink_toolchain_host_compile_flags != None else toolchain_host_compile_flags
+        ),
         host_link_flags = host_link_flags,
         ptxas_flags = ptxas_flags,
         transitive_cc_info = transitive_cc_info,
@@ -255,16 +262,29 @@ def _create_common_info(
         cpp_copts = cpp_copts,
         cpp_cxxopts = cpp_cxxopts,
         cpp_linkopts = cpp_linkopts,
+        code_coverage_enabled = code_coverage_enabled,
     )
 
 def _get_cc_sysroot(ctx):
     cuda_toolchain = find_cuda_toolchain(ctx)
     return getattr(cuda_toolchain, "cc_sysroot", None)
 
-def _get_cc_host_compile_flags(ctx):
+def _is_code_coverage_enabled(ctx):
+    """Returns True if code coverage instrumentation applies to this target's compiles."""
+    if not ctx.configuration.coverage_enabled:
+        return False
+    if ctx.coverage_instrumented():
+        return True
+    if hasattr(ctx.attr, "deps"):
+        for dep in ctx.attr.deps:
+            if (CcInfo in dep or CudaInfo in dep) and ctx.coverage_instrumented(dep):
+                return True
+    return False
+
+def _get_cc_host_compile_flags(ctx, enable_coverage = False):
     dummy_src = "__rules_cuda_host_compile_source__"
     dummy_out = "__rules_cuda_host_compile_output__"
-    user_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.cxxopts
+    dummy_gcno = "__rules_cuda_host_compile_gcno__"
 
     cuda_toolchain = find_cuda_toolchain(ctx)
 
@@ -272,19 +292,25 @@ def _get_cc_host_compile_flags(ctx):
     if cc_toolchain == None:
         return []
 
+    unsupported_features = list(ctx.disabled_features)
+    if ctx.configuration.coverage_enabled and not enable_coverage:
+        unsupported_features.append("coverage")
+
     feature_configuration = cc_common.configure_features(
         ctx = ctx,
         cc_toolchain = cc_toolchain,
         requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
+        unsupported_features = unsupported_features,
     )
 
+    variables_extension = {"gcov_gcno_file": dummy_gcno} if enable_coverage else {}
     variables = cc_common.create_compile_variables(
         cc_toolchain = cc_toolchain,
         feature_configuration = feature_configuration,
         user_compile_flags = [],
         source_file = dummy_src,
         output_file = dummy_out,
+        variables_extension = variables_extension,
     )
 
     command_line = cc_common.get_memory_inefficient_command_line(
@@ -321,7 +347,7 @@ def _get_cc_host_compile_flags(ctx):
         if flag in flags_with_value_to_skip:
             skip_next = True
             continue
-        if dummy_src in flag or dummy_out in flag:
+        if dummy_src in flag or dummy_out in flag or dummy_gcno in flag:
             continue
         if any([flag.startswith(f) for f in flag_prefixes_to_skip]):
             continue
@@ -384,7 +410,11 @@ def _create_common(ctx):
     host_link_flags = []
     if hasattr(attr, "host_linkopts"):
         host_link_flags.extend([i for i in attr.host_linkopts])
-    toolchain_host_compile_flags = _get_cc_host_compile_flags(ctx)
+    code_coverage_enabled = _is_code_coverage_enabled(ctx)
+    toolchain_host_compile_flags = _get_cc_host_compile_flags(ctx, enable_coverage = code_coverage_enabled)
+    dlink_toolchain_host_compile_flags = (
+        _get_cc_host_compile_flags(ctx, enable_coverage = False) if code_coverage_enabled else toolchain_host_compile_flags
+    )
     for dep in attr.deps:
         if CudaInfo in dep:
             defines.extend(dep[CudaInfo].defines.to_list())
@@ -411,6 +441,7 @@ def _create_common(ctx):
         host_local_defines = host_local_defines,
         host_compile_flags = host_compile_flags,
         toolchain_host_compile_flags = toolchain_host_compile_flags,
+        dlink_toolchain_host_compile_flags = dlink_toolchain_host_compile_flags,
         host_link_flags = host_link_flags,
         ptxas_flags = ptxas_flags,
         transitive_cc_info = merged_cc_info,
@@ -418,6 +449,7 @@ def _create_common(ctx):
         cpp_copts = ctx.fragments.cpp.copts,
         cpp_cxxopts = ctx.fragments.cpp.cxxopts,
         cpp_linkopts = ctx.fragments.cpp.linkopts,
+        code_coverage_enabled = code_coverage_enabled,
     )
 
 def _create_cuda_info(
