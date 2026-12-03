@@ -34,12 +34,22 @@ jobs:
         if: ${{ startsWith(matrix.os, 'windows') }}
 
       - uses: bazelbuild/setup-bazelisk@v3
+      # Cache only content-addressed raw downloads (`content_addressable`) and bazelisk binaries,
+      # excluding `output_base` and Bazel 9's unpacked `--repo_contents_cache` (`contents/`).
       - name: Mount bazel cache
         if: ${{ !startsWith(matrix.os, 'windows') }}
         uses: actions/cache@v6
         with:
-          path: ~/.cache/bazel
-          key: bazel-${{ matrix.os }}-${{ matrix.bazel-version }}
+          path: |
+            ~/.cache/bazel-repo/content_addressable
+            ~/.cache/bazelisk
+          key: bazel-repo-utilities-${{ matrix.os }}-bazel-${{ env.USE_BAZEL_VERSION }}-${{ hashFiles('MODULE.bazel') }}
+          restore-keys: |
+            bazel-repo-utilities-${{ matrix.os }}-bazel-${{ env.USE_BAZEL_VERSION }}-
+            bazel-repo-utilities-${{ matrix.os }}-
+      - name: Configure bazel repository cache
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: echo "common --repository_cache=$HOME/.cache/bazel-repo" >> $HOME/.bazelrc
 
       - uses: Jimver/cuda-toolkit@v0.2.36
         with:
