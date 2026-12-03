@@ -1,8 +1,36 @@
+load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_tools//tools/build_defs/cc:action_names.bzl", CC_ACTION_NAMES = "ACTION_NAMES")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("//cuda/private:action_names.bzl", "ACTION_NAMES")
 load("//cuda/private:cuda_helper.bzl", "cuda_helper")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_SRCS")
+
+def _has_gcov_note_flag(raw_flag):
+    for token in raw_flag.split(","):
+        if token in ("--coverage", "-ftest-coverage"):
+            return True
+    return False
+
+def _emits_gcov_gcno(cmd, is_nvcc):
+    """Returns True if the compile command line causes the compiler to write a .gcno file."""
+    if not is_nvcc:
+        return any([f in ("--coverage", "-ftest-coverage") for f in cmd])
+    next_is_host_flag = False
+    for arg in cmd:
+        if next_is_host_flag:
+            next_is_host_flag = False
+            if _has_gcov_note_flag(arg):
+                return True
+            continue
+        if arg in ("-Xcompiler", "--compiler-options"):
+            next_is_host_flag = True
+        elif arg.startswith("-Xcompiler="):
+            if _has_gcov_note_flag(arg[len("-Xcompiler="):]):
+                return True
+        elif arg.startswith("--compiler-options="):
+            if _has_gcov_note_flag(arg[len("--compiler-options="):]):
+                return True
+    return False
 
 def compile(
         ctx,
@@ -12,6 +40,7 @@ def compile(
         common,
         pic = False,
         rdc = False,
+        gcno_files = None,
         _prefix = "_objs"):
     """Perform CUDA compilation, return compiled object files.
 
@@ -29,10 +58,13 @@ def compile(
         common: A cuda common object. Can be obtained with `cuda_helper.create_common(ctx)`
         pic: Whether the `srcs` are compiled for position independent code.
         rdc: Whether the `srcs` are compiled for relocatable device code.
+        gcno_files: Optional list. When code coverage is enabled and the compile command emits
+            gcov coverage notes (`--coverage` or `-ftest-coverage`), each compile declares its
+            explicit `<object_stem>.gcno` output next to the object file and appends it here.
         _prefix: DON'T USE IT! Prefix of the output dir. Exposed for device link to redirect the output.
 
     Returns:
-        An compiled object `File`.
+        A list of compiled object `File`s.
     """
     actions = ctx.actions
     cc_feature_configuration = cc_common.configure_features(
@@ -102,10 +134,30 @@ def compile(
         args = actions.args()
         args.add_all(cmd)
 
+        outputs = [obj_file]
+        code_coverage_enabled = getattr(common, "code_coverage_enabled", False)
+        if code_coverage_enabled and not obj_file.basename.endswith(".obj") and "PWD" not in env:
+            # Match Bazel's CppCompileAction: set PWD=/proc/self/cwd on Unix so gcc/clang
+            # (including as nvcc's host compiler) embed /proc/self/cwd/... in .gcda paths
+            # (expected by collect_coverage.sh's GCOV_PREFIX_STRIP=3) and in __llvm_covmap
+            # source paths (stripped by collect_cc_coverage.sh's sed 's#/proc/self/cwd/##').
+            env = dict(env, PWD = "/proc/self/cwd")
+        if (gcno_files != None and
+            code_coverage_enabled and
+            _emits_gcov_gcno(cmd, cuda_toolchain.toolchain_identifier == "nvcc")):
+            # Both GCC and Clang (whether invoked directly or as nvcc's host compiler via -o <obj_file>)
+            # write the gcov notes file next to the output object file with its extension replaced by .gcno.
+            gcno_file = actions.declare_file(
+                paths.replace_extension(obj_file.basename, ".gcno"),
+                sibling = obj_file,
+            )
+            outputs.append(gcno_file)
+            gcno_files.append(gcno_file)
+
         actions.run(
             executable = cuda_compiler,
             arguments = [args],
-            outputs = [obj_file],
+            outputs = outputs,
             inputs = depset([src], transitive = [common.headers, cc_toolchain.all_files, cuda_toolchain.all_files]),
             env = env,
             mnemonic = "CudaCompile",
