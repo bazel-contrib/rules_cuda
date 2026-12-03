@@ -12,35 +12,46 @@ version helpers belong to the component and implementation repositories.
 
 ## Component selection
 
-For releases 12.8.1 and 13.0.1 declared on Linux x86_64 and SBSA, the component
-aliases resolve as follows. Intermediate execution-platform and ARM aliases are
-omitted.
+For releases 12.8.1 and 13.0.1 declared on Linux x86_64 and SBSA, the public
+facade selects the release first and delegates to that release's implementation
+repository, which then selects the platform. Intermediate execution-platform and
+ARM aliases are omitted.
 
 ```mermaid
 flowchart TD
-    cudanvcc["@cuda//:nvcc<br/>alias to @cuda_nvcc//:nvcc"]
-    cudanvcc_nvcc["@cuda_nvcc//:nvcc<br/>platform and version aliases"]
-    x64["@cuda_nvcc//:linux_x86_64_nvcc"]
-    arm["@cuda_nvcc//:linux_sbsa_nvcc"]
-    x64_win["@rules_cuda//cuda/dummy:dummy<br/>Windows not declared"]
+    cudanvcc["@cuda//:nvcc<br/>select(@rules_cuda//cuda:version)"]
+    tc12["@cuda_toolchain_12_8_1//:nvcc"]
+    tc13["@cuda_toolchain_13_0_1//:nvcc"]
+    plat12["@cuda_nvcc_12_8_1//:nvcc<br/>platform aliases (12.8.1)"]
+    plat13["@cuda_nvcc_13_0_1//:nvcc<br/>platform aliases (13.0.1)"]
     x64_12["@cuda_nvcc_linux_x86_64_12_8_1//:nvcc"]
-    x64_13["@cuda_nvcc_linux_x86_64_13_0_1//:nvcc"]
     arm_12["@cuda_nvcc_linux_sbsa_12_8_1//:nvcc"]
+    win_12["@rules_cuda//cuda/dummy:nvcc<br/>Windows not declared"]
+    x64_13["@cuda_nvcc_linux_x86_64_13_0_1//:nvcc"]
     arm_13["@cuda_nvcc_linux_sbsa_13_0_1//:nvcc"]
+    win_13["@rules_cuda//cuda/dummy:nvcc<br/>Windows not declared"]
 
-    cudanvcc --> cudanvcc_nvcc
-    cudanvcc_nvcc -- "linux-x86_64" --> x64
-    cudanvcc_nvcc -- "linux-sbsa" --> arm
-    cudanvcc_nvcc -- "windows-x86_64" --> x64_win
-    x64 -- "version_is_nvcc_12_8_1" --> x64_12
-    x64 -- "version_is_nvcc_13_0_1 or default" --> x64_13
-    arm -- "version_is_nvcc_12_8_1" --> arm_12
-    arm -- "version_is_nvcc_13_0_1 or default" --> arm_13
+    cudanvcc -- "12.8.1" --> tc12
+    cudanvcc -- "13.0.1 or default" --> tc13
+    tc12 --> plat12
+    tc13 --> plat13
+    plat12 -- "linux-x86_64" --> x64_12
+    plat12 -- "linux-sbsa" --> arm_12
+    plat12 -- "windows-x86_64" --> win_12
+    plat13 -- "linux-x86_64" --> x64_13
+    plat13 -- "linux-sbsa" --> arm_13
+    plat13 -- "windows-x86_64" --> win_13
 ```
 
 `nvcc` and `nvvm` follow the execution platform; libraries follow the target
-platform. A release-specific alias such as `@cuda_nvcc_toolchain_12_8_1` uses the
-same platform selection but points only to 12.8.1 component repositories.
+platform. Because version selection happens before component lookup, targets
+that move between components across major releases (such as `culibos_a` moving
+from `cudart` to `culibos`, or `cicc`/`libdevice` moving from `nvcc` to `nvvm`
+in CUDA 13) resolve to whichever component owns them in the selected release,
+and fall back to `@rules_cuda//cuda/dummy` only when that release does not
+provide the target at all. Lightweight `@cuda_<component>` facades (such as
+`@cuda_cublas`) reuse the same per-version platform-alias repositories for
+consumers that depend on an individual component directly.
 
 ## Toolchain selection
 
@@ -70,7 +81,7 @@ alias(name = "nvcc-linux", actual = "//toolchain/nvcc:nvcc-local", visibility = 
 # @cuda_toolchain_12_8_1//toolchain/nvcc/BUILD
 cuda_toolchain(
     name = "nvcc-local",
-    compiler_label = "@cuda_nvcc_toolchain_12_8_1//:nvcc",
+    compiler_label = "@cuda_nvcc_12_8_1//:nvcc",
     toolchain_config = ":nvcc-local-config",
     # compiler_files omitted
 )

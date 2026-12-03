@@ -50,7 +50,7 @@ For CUDA 12.6.3:
 
 ```text
 @cuda//
-├── BUILD                         # component aliases + BUILD.dctk_cuda
+├── BUILD                         # aliases forwarding every target to @cuda_toolchain_12_6_3
 └── toolchain/                    # no defs.bzl in this facade
     ├── BUILD
     │   ├── :toolkit_version_is_{12_6_3,default}
@@ -64,7 +64,7 @@ For CUDA 12.6.3:
     └── disabled/BUILD            # same three disabled targets as above
 
 @cuda_toolchain_12_6_3//
-├── BUILD                         # component aliases fixed to 12.6.3
+├── BUILD                         # component aliases fixed to 12.6.3 + BUILD.dctk_cuda
 ├── defs.bzl                      # version = (12, 6)
 └── toolchain/
     ├── BUILD                     # aliases into implementation packages
@@ -86,24 +86,29 @@ The `nvcc-local-toolchain` aliases point to Windows registrations on a Windows h
 
 ### 3. Multiple deliverable CTKs from `redist_json`
 
-Each release gets the implementation layout above. The facade declares toolchains for each
-and uses the highest declared release when `cuda:version` is empty.
+Each release gets the implementation layout above. The facade routes both public targets
+in `BUILD` and toolchain registrations in `toolchain/` by `@rules_cuda//cuda:version`,
+using the highest declared release when `cuda:version` is empty. When a release does not
+provide a target that another declared release exposes, the facade routes that version's
+branch to `@rules_cuda//cuda/dummy`.
 
 ```text
-@cuda//toolchain/
-├── BUILD
-│   ├── :toolkit_version_is_{12_8_1,13_0_1,default}
-│   ├── :nvcc-{linux,windows}-12_8_1-toolchain
-│   ├── :nvcc-{linux,windows}-13_0_1-toolchain
-│   ├── :nvcc-12_8_1-toolchain → :nvcc-linux-12_8_1-toolchain
-│   ├── :nvcc-13_0_1-toolchain → :nvcc-linux-13_0_1-toolchain
-│   ├── :nvcc-{linux,windows}-toolchain              # default: 13.0.1
-│   └── :nvcc-local-toolchain → :nvcc-linux-toolchain
-├── clang/BUILD
-│   ├── :toolkit_version_is_{12_8_1,13_0_1,default}
-│   ├── :clang-{12_8_1,13_0_1}-toolchain
-│   └── :clang-local-toolchain                     # default: 13.0.1
-└── disabled/BUILD
+@cuda//
+├── BUILD                         # select(@rules_cuda//cuda:version) → @cuda_toolchain_<ver> (or dummy)
+└── toolchain/
+    ├── BUILD
+    │   ├── :toolkit_version_is_{12_8_1,13_0_1,default}
+    │   ├── :nvcc-{linux,windows}-12_8_1-toolchain
+    │   ├── :nvcc-{linux,windows}-13_0_1-toolchain
+    │   ├── :nvcc-12_8_1-toolchain → :nvcc-linux-12_8_1-toolchain
+    │   ├── :nvcc-13_0_1-toolchain → :nvcc-linux-13_0_1-toolchain
+    │   ├── :nvcc-{linux,windows}-toolchain              # default: 13.0.1
+    │   └── :nvcc-local-toolchain → :nvcc-linux-toolchain
+    ├── clang/BUILD
+    │   ├── :toolkit_version_is_{12_8_1,13_0_1,default}
+    │   ├── :clang-{12_8_1,13_0_1}-toolchain
+    │   └── :clang-local-toolchain                     # default: 13.0.1
+    └── disabled/BUILD
 
 @cuda_toolchain_12_8_1//           # fixed 12.8.1 implementation
 @cuda_toolchain_13_0_1//           # fixed 13.0.1 implementation
@@ -117,8 +122,8 @@ CUDA is enabled.
 ### Downloaded components
 
 `registry.bzl` maps redistribution component names to the targets exposed by the
-toolkit. Both the public facade and the versioned implementations refer to the
-same downloaded repositories:
+toolkit. Each versioned implementation refers to the downloaded repositories for
+its release:
 
 ```text
 @cuda_nvcc_linux_x86_64_12_8_1//
@@ -130,29 +135,42 @@ same downloaded repositories:
 └── defs.bzl                      # containing toolkit version = (12, 8)
 ```
 
-Public component aliases select platform and version. An implementation's
-component aliases select platforms within its fixed release. With only one
-platform, that intermediate alias repository is omitted. Local and manually
-assembled toolkits retain their own `defs.bzl`; redistribution facades have none.
+Each implementation's component aliases select platforms within its fixed release
+(e.g. `@cuda_nvcc_12_8_1`). When the declared `redist_json` configuration targets
+only a single platform, that intermediate platform-alias repository is omitted.
+Standalone `@cuda_<component>` facades (such as `@cuda_cublas`) are also exposed
+over those same per-version repositories for consumers that depend on an individual
+component directly. Local and manually assembled toolkits retain their own
+`defs.bzl`; redistribution facades have none.
 
 ## Generated connections and selection
 
 The following excerpts come from the generated CUDA 12.8.1/13.0.1 repositories.
 Loads, visibility, and unrelated attributes are omitted where indicated.
 
-### Public component aliases
+### Public target aliases
 
 ```starlark
-# @cuda//BUILD
-alias(name = "nvcc", actual = "@cuda_nvcc//:nvcc")
-
-# @cuda_nvcc//BUILD.bazel: after platform selection, Linux x86_64 selects a release.
+# @cuda//BUILD: selects a release first, then forwards to its implementation repo.
 alias(
-    name = "linux_x86_64_nvcc",
+    name = "nvcc",
     actual = select({
-        ":version_is_nvcc_13_0_1": "@cuda_nvcc_linux_x86_64_13_0_1//:nvcc",
-        ":version_is_nvcc_12_8_1": "@cuda_nvcc_linux_x86_64_12_8_1//:nvcc",
-        "//conditions:default": "@cuda_nvcc_linux_x86_64_13_0_1//:nvcc",
+        ":toolkit_version_is_12_8_1": "@cuda_toolchain_12_8_1//:nvcc",
+        ":toolkit_version_is_13_0_1": "@cuda_toolchain_13_0_1//:nvcc",
+        "//conditions:default": "@cuda_toolchain_13_0_1//:nvcc",
+    }),
+)
+
+# @cuda_toolchain_12_8_1//BUILD
+alias(name = "nvcc", actual = "@cuda_nvcc_12_8_1//:nvcc")
+
+# @cuda_nvcc_12_8_1//BUILD.bazel: platform selection within 12.8.1.
+alias(
+    name = "auto_nvcc",
+    actual = select({
+        "@rules_cuda//cuda:is_linux_x86_64": "@cuda_nvcc_linux_x86_64_12_8_1//:nvcc",
+        "@rules_cuda//cuda:is_windows_x86_64": "@cuda_nvcc_windows_x86_64_12_8_1//:nvcc",
+        # other platforms omitted
     }),
     # visibility omitted
 )
@@ -187,19 +205,9 @@ alias(name = "nvcc-linux", actual = "//toolchain/nvcc:nvcc-local", visibility = 
 # @cuda_toolchain_12_8_1//toolchain/nvcc/BUILD
 cuda_toolchain(
     name = "nvcc-local",
-    compiler_label = "@cuda_nvcc_toolchain_12_8_1//:nvcc",
+    compiler_label = "@cuda_nvcc_12_8_1//:nvcc",
     toolchain_config = ":nvcc-local-config",
     # compiler_files omitted
-)
-
-# @cuda_nvcc_toolchain_12_8_1//BUILD.bazel: platform alias fixed to one release.
-alias(
-    name = "linux_x86_64_nvcc",
-    actual = select({
-        ":version_is_nvcc_12_8_1": "@cuda_nvcc_linux_x86_64_12_8_1//:nvcc",
-        "//conditions:default": "@cuda_nvcc_linux_x86_64_12_8_1//:nvcc",
-    }),
-    # visibility omitted
 )
 ```
 
