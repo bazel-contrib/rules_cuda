@@ -15,6 +15,7 @@ skip_redist_json_version_gate=false
 skip_versioned_headers=false
 skip_redist_json_cross_major=false
 skip_windows_arm64=false
+skip_redist_json_missing=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -44,6 +45,8 @@ while [[ $# -gt 0 ]]; do
             skip_redist_json_cross_major=true; shift ;;
         --no-windows-arm64)
             skip_windows_arm64=true; shift ;;
+        --no-redist-missing)
+            skip_redist_json_missing=true; shift ;;
         *)
             echo "Unknown option: $1" >&2; shift ;;
     esac
@@ -53,6 +56,10 @@ set -ex
 
 if [ "$skip_windows_arm64" = false ]; then
     bash "$this_dir/toolchain_windows_arm64/test.sh"
+fi
+
+if [ "$skip_redist_json_missing" = false ]; then
+    bash "$this_dir/toolchain_redist_json_missing/test.sh"
 fi
 
 redist_platform_args=()
