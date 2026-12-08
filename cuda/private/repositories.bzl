@@ -390,6 +390,20 @@ def _patch_nvcc_profile_post(repository_ctx, patch_nvcc_profile):
     nvcc_profile_content = "\n".join(lines)
     repository_ctx.file("nvcc/bin/nvcc.profile", nvcc_profile_content)
 
+def component_is_reproducible(attr):
+    """Whether a `cuda_component` with these attributes always fetches the same files.
+
+    Args:
+        attr: the attributes of the `cuda_component`.
+
+    Returns:
+        True if the archive is pinned by a checksum and the component has a version.
+        Without a version, `defs.bzl` links to the one in `@cuda`.
+    """
+    pinned = attr.sha256 or attr.integrity
+    versioned = attr.toolkit_version or attr.version
+    return bool(pinned and versioned)
+
 def _cuda_component_impl(repository_ctx):
     component_name = None
     if repository_ctx.attr.component_name:
@@ -463,6 +477,11 @@ def _cuda_component_impl(repository_ctx):
                 " does not provides a LICENSE file.\n\nPlease consult deliverable archive provider for details."
             ),
         )
+
+    # Bazel 8.3+ keeps reproducible repositories in the repository contents cache.
+    if hasattr(repository_ctx, "repo_metadata"):
+        return repository_ctx.repo_metadata(reproducible = component_is_reproducible(repository_ctx.attr))
+    return None
 
 cuda_component = repository_rule(
     implementation = _cuda_component_impl,
