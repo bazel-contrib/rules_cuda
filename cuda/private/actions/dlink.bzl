@@ -90,6 +90,7 @@ def _compiler_device_link(
         include_paths = common.includes,
         quote_include_paths = common.quote_includes,
         system_include_paths = common.system_includes,
+        external_include_paths = common.external_includes,
     )
     cmd = cuda_helper.get_command_line(cuda_feature_config, ACTION_NAMES.device_link, var)
     env = cuda_helper.get_environment_variables(cuda_feature_config, ACTION_NAMES.device_link, var)
@@ -225,6 +226,7 @@ def _wrapper_device_link(
         includes = common.includes,
         system_includes = common.system_includes,
         quote_includes = common.quote_includes,
+        external_includes = common.external_includes,
         # suppress cuda mode as c++ mode
         compile_flags = ["-x", "c++"],
         host_compile_flags = common.host_compile_flags,
