@@ -53,4 +53,7 @@ jobs:
         if: runner.os == 'Linux'
         run: bash tests/cuda_tool/lazy_fetch_test.sh
 
+      # bzl_library deps may only name files their package exports.
+      - run: bazelisk build --incompatible_no_implicit_file_export -- //cuda:bzl_srcs
+
       - run: bazelisk shutdown
