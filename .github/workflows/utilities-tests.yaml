@@ -49,4 +49,7 @@ jobs:
 
       - run: bazelisk test -- //tests/...
 
+      # bzl_library deps may only name files their package exports.
+      - run: bazelisk build --incompatible_no_implicit_file_export -- //cuda:bzl_srcs
+
       - run: bazelisk shutdown

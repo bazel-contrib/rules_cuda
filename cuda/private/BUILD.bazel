@@ -12,9 +12,6 @@ bzl_library(
         "@bazel_skylib//lib:paths",
         "@bazel_skylib//lib:unittest",
         "@bazel_skylib//rules:common_settings",
-        "@bazel_tools//tools/build_defs/repo:http.bzl",
-        "@bazel_tools//tools/build_defs/repo:utils.bzl",
-        "@bazel_tools//tools/cpp:cc_toolchain_config_lib.bzl",
-        "@bazel_tools//tools/cpp:toolchain_utils.bzl",
+        "@bazel_tools//tools:bzl_srcs",
     ],
 )
