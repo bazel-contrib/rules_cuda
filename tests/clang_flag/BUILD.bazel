@@ -295,6 +295,15 @@ clang_cuda_library_external_include_paths_flag_test(
     target_under_test = ":cpp_opts_test_lib",
 )
 
+clang_cuda_library_external_include_paths_flag_test(
+    name = "cuda_library_dlink_external_include_paths_flag_test",
+    action_mnemonic = "CudaCompile",
+    contain_flags = ["-isystem"],
+    output_name = "examples_basic_kernel_with_flags.rdc.o",
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":examples_basic_kernel_with_flags",
+)
+
 clang_cuda_library_platform_no_sysroot_flag_test(
     name = "cuda_library_no_sysroot_flag_test",
     action_mnemonic = "CudaCompile",

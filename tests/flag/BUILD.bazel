@@ -484,6 +484,14 @@ cuda_library_external_include_paths_flag_test(
     target_under_test = ":cpp_opts_test_lib",
 )
 
+cuda_library_external_include_paths_flag_test(
+    name = "cuda_library_dlink_external_include_paths_flag_test",
+    action_mnemonic = "CudaDeviceLink",
+    contain_flags = ["-isystem"],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":examples_basic_kernel_with_flags",
+)
+
 ###################################################
 # Tests for sysroot from cc toolchain
 ###################################################
