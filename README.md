@@ -232,6 +232,10 @@ CUDA toolchain features can be enabled with Bazel's `--features=<feature_name>` 
 
   Pass `--allow-unsupported-compiler` to nvcc. This feature is only available with nvcc.
 
+- `nvcc_relative_source_path`
+
+  Give cudafe++ each source's execroot-relative path in place of the absolute path nvcc passes it. cudafe++ hashes that path into the names of anonymous namespaces and `static` device symbols, so with this feature the objects don't depend on where the workspace is checked out. This feature is disabled by default and only available with nvcc.
+
 - `cuda_device_debug`
 
   Sets nvcc flags to enable debug information in device code.

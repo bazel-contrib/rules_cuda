@@ -125,3 +125,34 @@ clang_cuda_path_test = unittest.make(
         "config": attr.label(mandatory = True, providers = [CudaToolchainConfigInfo]),
     },
 )
+
+def _relative_source_path_test_impl(ctx):
+    env = unittest.begin(ctx)
+    config = ctx.attr.config[CudaToolchainConfigInfo]
+    requested = [ACTION_NAMES.cuda_compile, ACTION_NAMES.device_link]
+    features = config_helper.configure_features(selectables = config.features, requested_features = requested)
+    asserts.false(env, config_helper.is_enabled(features, "nvcc_relative_source_path"), "enabled by default")
+    features = config_helper.configure_features(
+        selectables = config.features,
+        requested_features = requested + ["nvcc_relative_source_path"],
+    )
+    value = struct(source_file = "pkg/kernel.cu")
+    found = False
+    for feature in config.features:
+        if feature.name == "nvcc_relative_source_path":
+            found = True
+            asserts.equals(
+                env,
+                ["-Xcudafe", "--orig_src_path_name=pkg/kernel.cu"],
+                eval_feature(feature, value, ACTION_NAMES.cuda_compile, features),
+            )
+            asserts.equals(env, [], eval_feature(feature, value, ACTION_NAMES.device_link, features))
+    asserts.true(env, found, "no nvcc_relative_source_path feature")
+    return unittest.end(env)
+
+relative_source_path_test = unittest.make(
+    _relative_source_path_test_impl,
+    attrs = {
+        "config": attr.label(mandatory = True, providers = [CudaToolchainConfigInfo]),
+    },
+)
