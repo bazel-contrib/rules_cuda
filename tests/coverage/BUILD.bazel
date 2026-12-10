@@ -1,5 +1,13 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
 load("@rules_cuda//cuda:defs.bzl", "cuda_library", "cuda_objects")
-load(":coverage_test.bzl", "coverage_disabled_test", "coverage_library_test", "coverage_objects_test")
+load(
+    ":coverage_test.bzl",
+    "coverage_disabled_test",
+    "coverage_filtered_out_test",
+    "coverage_library_opt_test",
+    "coverage_library_test",
+    "coverage_objects_test",
+)
 
 cuda_library(
     name = "lib",
@@ -17,13 +25,27 @@ cuda_objects(
     tags = ["manual"],
 )
 
+# The MSVC toolchain has no gcov coverage, so no host coverage flags are expected there.
+_GCOV_ONLY = select({
+    "@platforms//os:windows": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
 coverage_library_test(
     name = "coverage_library_test",
+    target_compatible_with = _GCOV_ONLY,
+    target_under_test = ":lib",
+)
+
+coverage_library_opt_test(
+    name = "coverage_library_opt_test",
+    target_compatible_with = _GCOV_ONLY,
     target_under_test = ":lib",
 )
 
 coverage_objects_test(
     name = "coverage_objects_test",
+    target_compatible_with = _GCOV_ONLY,
     target_under_test = ":objs",
 )
 
@@ -32,11 +54,33 @@ coverage_disabled_test(
     target_under_test = ":lib",
 )
 
+coverage_filtered_out_test(
+    name = "coverage_filtered_out_test",
+    target_under_test = ":lib",
+)
+
 test_suite(
     name = "coverage_tests",
     tests = [
         ":coverage_disabled_test",
+        ":coverage_filtered_out_test",
+        ":coverage_library_opt_test",
         ":coverage_library_test",
         ":coverage_objects_test",
     ],
+)
+
+# Built and run by test.sh with `bazel coverage`; needs a real nvcc.
+cuda_library(
+    name = "host_lib",
+    srcs = ["host.cu"],
+    hdrs = ["host.cuh"],
+    tags = ["manual"],
+)
+
+cc_test(
+    name = "host_coverage_test",
+    srcs = ["host_coverage_test.cc"],
+    tags = ["manual"],
+    deps = [":host_lib"],
 )

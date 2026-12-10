@@ -31,12 +31,22 @@ def _cuda_objects_impl(ctx):
     archive_rdc_pic_objects = depset(transitive = [dep[CudaInfo].rdc_pic_objects for dep in attr.deps if CudaInfo in dep] +
                                                   [dep[CudaInfo].archive_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
-    # direct outputs, only the rdc compiles keep their files for coverage, see the note on `DefaultInfo` below
-    keep_dirs = []
+    # direct outputs
+    # Coverage metadata forces the compiles that produce it. Only the rdc objects are collected: they are what a
+    # `cuda_library` that device links these objects uses, and the non-rdc compiles can fail for sources that need
+    # device link, see the note on `DefaultInfo` below. Of those, only the pic variants a link uses are collected.
+    cc_feature_config = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+    linked_variants = cuda_helper.coverage_object_variants(ctx, cc_toolchain, cc_feature_config)
+    gcno_files = []
     objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False))
     pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False))
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, keep_dirs = keep_dirs))
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, keep_dirs = keep_dirs))
+    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, gcno_files = gcno_files if linked_variants.nopic else None))
+    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, gcno_files = gcno_files if linked_variants.pic else None))
 
     compilation_ctx = cc_common.create_compilation_context(
         headers = common.headers,
@@ -91,7 +101,7 @@ def _cuda_objects_impl(ctx):
             ctx,
             source_attributes = ["srcs", "hdrs"],
             dependency_attributes = ["deps"],
-            metadata_files = keep_dirs,
+            metadata_files = gcno_files,
         ),
     ]
 

@@ -64,11 +64,21 @@ def _cuda_library_impl(ctx):
     dlink_rdc_pic_objects = depset(transitive = [dep[CudaInfo].dlink_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    keep_dirs = []
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False, keep_dirs = keep_dirs)) if not use_rdc else depset([])
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False, keep_dirs = keep_dirs)) if not use_rdc else depset([])
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, keep_dirs = keep_dirs)) if use_rdc else depset([])
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, keep_dirs = keep_dirs)) if use_rdc else depset([])
+    # Coverage metadata forces the compiles that produce it, so only collect the .gcno files of the objects a link uses.
+    cc_feature_config = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+    linked_variants = cuda_helper.coverage_object_variants(ctx, cc_toolchain, cc_feature_config)
+    gcno_files = []
+    nopic_gcno_files = gcno_files if linked_variants.nopic else None
+    pic_gcno_files = gcno_files if linked_variants.pic else None
+    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False, gcno_files = nopic_gcno_files)) if not use_rdc else depset([])
+    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False, gcno_files = pic_gcno_files)) if not use_rdc else depset([])
+    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, gcno_files = nopic_gcno_files)) if use_rdc else depset([])
+    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, gcno_files = pic_gcno_files)) if use_rdc else depset([])
 
     # if rdc is enabled for this `cuda_library`, then we need to do a pass of device link further.
     rdc_dlink_inputs = None
@@ -113,12 +123,6 @@ def _cuda_library_impl(ctx):
         local_defines = depset(common.host_local_defines),
     )
 
-    cc_feature_config = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-        requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
-    )
     linking_contexts = list(common.transitive_linking_contexts)
     if use_rdc:
         device_runtime_linking_context = _create_device_runtime_linking_context(
@@ -179,7 +183,7 @@ def _cuda_library_impl(ctx):
             ctx,
             source_attributes = ["srcs", "hdrs"],
             dependency_attributes = ["deps"],
-            metadata_files = keep_dirs,
+            metadata_files = gcno_files,
         ),
     ]
 
