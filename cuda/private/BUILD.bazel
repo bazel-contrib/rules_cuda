@@ -7,14 +7,17 @@ bzl_library(
     srcs = glob(["**/*.bzl"]),
     visibility = ["//visibility:public"],
     deps = [
+        ":bazel_tools_bzl_srcs",
         "@bazel_features//:features",
         "@bazel_skylib//lib:partial",
         "@bazel_skylib//lib:paths",
         "@bazel_skylib//lib:unittest",
         "@bazel_skylib//rules:common_settings",
-        "@bazel_tools//tools/build_defs/repo:http.bzl",
-        "@bazel_tools//tools/build_defs/repo:utils.bzl",
-        "@bazel_tools//tools/cpp:cc_toolchain_config_lib.bzl",
-        "@bazel_tools//tools/cpp:toolchain_utils.bzl",
     ],
+)
+
+# bazel_skylib < 1.6.0 only accepts bzl_library targets in `deps`, so the filegroup is wrapped.
+bzl_library(
+    name = "bazel_tools_bzl_srcs",
+    srcs = ["@bazel_tools//tools:bzl_srcs"],
 )
