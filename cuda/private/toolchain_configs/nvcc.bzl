@@ -596,6 +596,20 @@ def _impl(ctx):
         ] if nvcc_version_ge(ctx, 12, 9) else [],
     )
 
+    # nvcc passes cudafe++ the source's absolute, symlink-resolved path as --orig_src_path_name, and cudafe++ hashes
+    # it into the names of anonymous namespaces and static device symbols, so the object depends on where the
+    # workspace is checked out. cudafe++ uses the last --orig_src_path_name it gets, so this replaces that path
+    # with the source's execroot-relative path.
+    nvcc_relative_source_path_feature = feature(
+        name = "nvcc_relative_source_path",
+        flag_sets = [
+            flag_set(
+                actions = [ACTION_NAMES.cuda_compile],
+                flag_groups = [flag_group(flags = ["-Xcudafe", "--orig_src_path_name=%{source_file}"])],
+            ),
+        ],
+    )
+
     cuda_device_debug_feature = feature(
         name = "cuda_device_debug",
         flag_sets = [
@@ -641,6 +655,7 @@ def _impl(ctx):
         nvcc_relaxed_constexpr_feature,
         nvcc_extended_lambda_feature,
         nvcc_fixed_random_seed_feature,
+        nvcc_relative_source_path_feature,
         cuda_device_debug_feature,
     ]
 

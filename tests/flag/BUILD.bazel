@@ -18,6 +18,7 @@ load(
     "cuda_library_platform_no_sysroot_but_copt_flag_test",
     "cuda_library_platform_no_sysroot_flag_test",
     "cuda_library_platform_sysroot_flag_test",
+    "cuda_library_relative_source_path_test",
     "cuda_library_sm100_sm100a_flag_test",
     "cuda_library_sm110_sm110a_sm110f_flag_test",
     "cuda_library_sm61_flag_test",
@@ -511,5 +512,13 @@ cuda_library_platform_sysroot_flag_test(
     contain_flags = ["--sysroot=/sysroot/from/toolchain"],
     output_name = "kernel.pic.o",
     target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = "@rules_cuda_examples//basic:kernel",
+)
+
+###################################################
+# Tests for nvcc_relative_source_path
+###################################################
+cuda_library_relative_source_path_test(
+    name = "cuda_library_relative_source_path_test",
     target_under_test = "@rules_cuda_examples//basic:kernel",
 )
