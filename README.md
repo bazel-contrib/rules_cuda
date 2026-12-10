@@ -235,6 +235,7 @@ CUDA toolchain features can be enabled with Bazel's `--features=<feature_name>` 
 - `nvcc_relative_source_path`
 
   Give cudafe++ each source's execroot-relative path in place of the absolute path nvcc passes it. cudafe++ hashes that path into the names of anonymous namespaces and `static` device symbols, so with this feature the objects don't depend on where the workspace is checked out. This feature is disabled by default and only available with nvcc.
+  Source paths that contain a comma aren't supported: nvcc splits the `-Xcudafe` value at commas, so cudafe++ fails with "too many arguments on command line". nvcc 13.1 can't compile such a source without this feature either, since it also splits the file names it passes to fatbinary at commas.
 
 - `cuda_device_debug`
 
