@@ -52,4 +52,8 @@ jobs:
       # bzl_library deps may only name files their package exports.
       - run: bazelisk build --incompatible_no_implicit_file_export -- //cuda:bzl_srcs
 
+      # rules_cuda_dependencies() installs bazel_skylib 1.4.2, check //cuda:bzl_srcs with it in WORKSPACE mode.
+      - run: cd tests/skylib_compat && bazelisk build --noenable_bzlmod --symlink_prefix=/ -- @rules_cuda//cuda:bzl_srcs && bazelisk shutdown
+        if: ${{ matrix.bazel-version == '7.5.0' && !startsWith(matrix.os, 'windows') }}
+
       - run: bazelisk shutdown
