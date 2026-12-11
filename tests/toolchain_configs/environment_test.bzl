@@ -87,6 +87,29 @@ msvc_device_link_flags_test = unittest.make(
     },
 )
 
+def _external_include_paths_test_impl(ctx):
+    env = unittest.begin(ctx)
+    config = ctx.attr.config[CudaToolchainConfigInfo]
+    features = config_helper.configure_features(
+        selectables = config.features,
+        requested_features = [ACTION_NAMES.cuda_compile, "external_include_paths"],
+    )
+    asserts.true(env, config_helper.is_enabled(features, "external_include_paths"), "external_include_paths")
+    value = struct(external_include_paths = ["external/cudart/include"])
+    flags = []
+    for feature in config.features:
+        if feature.name == "external_include_paths":
+            flags.extend(eval_feature(feature, value, ACTION_NAMES.cuda_compile, features))
+    asserts.equals(env, ["-isystem", "external/cudart/include"], flags)
+    return unittest.end(env)
+
+external_include_paths_test = unittest.make(
+    _external_include_paths_test_impl,
+    attrs = {
+        "config": attr.label(mandatory = True, providers = [CudaToolchainConfigInfo]),
+    },
+)
+
 def _assembled_root_test_impl(ctx):
     env = unittest.begin(ctx)
     toolkit = ctx.attr.toolkit[CudaToolkitInfo]
