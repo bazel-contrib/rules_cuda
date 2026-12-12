@@ -64,10 +64,36 @@ def _cuda_library_impl(ctx):
     dlink_rdc_pic_objects = depset(transitive = [dep[CudaInfo].dlink_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False)) if not use_rdc else depset([])
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False)) if not use_rdc else depset([])
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True)) if use_rdc else depset([])
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True)) if use_rdc else depset([])
+    # Coverage metadata forces the compiles that produce it, so only collect the .gcno files of the objects a link uses.
+    cc_feature_config = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+    linked_variants = cuda_helper.coverage_object_variants(ctx, cc_toolchain, cc_feature_config)
+    gcno_files = []
+    nopic_gcno_files = gcno_files if linked_variants.nopic else None
+    pic_gcno_files = gcno_files if linked_variants.pic else None
+    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False, gcno_files = nopic_gcno_files)) if not use_rdc else depset([])
+    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False, gcno_files = pic_gcno_files)) if not use_rdc else depset([])
+    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, gcno_files = nopic_gcno_files)) if use_rdc else depset([])
+    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, gcno_files = pic_gcno_files)) if use_rdc else depset([])
+
+    # The library also archives the objects of its `cuda_objects` deps, so their notes are metadata too. They are
+    # selected here, by the variants this library links, so the stems match the objects that run.
+    if not use_rdc:
+        dep_gcno_attrs = [(linked_variants.nopic, "archive_gcno_objects"), (linked_variants.pic, "archive_gcno_pic_objects")]
+    else:
+        dep_gcno_attrs = [(linked_variants.nopic, "archive_gcno_rdc_objects"), (linked_variants.pic, "archive_gcno_rdc_pic_objects")]
+    # `metadata_files` takes a sequence, not a depset.
+    metadata_files = gcno_files + depset(transitive = [
+        getattr(dep[CudaInfo], field)
+        for dep in attr.deps
+        if CudaInfo in dep
+        for linked, field in dep_gcno_attrs
+        if linked
+    ]).to_list()
 
     # if rdc is enabled for this `cuda_library`, then we need to do a pass of device link further.
     rdc_dlink_inputs = None
@@ -112,12 +138,6 @@ def _cuda_library_impl(ctx):
         local_defines = depset(common.host_local_defines),
     )
 
-    cc_feature_config = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-        requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
-    )
     linking_contexts = list(common.transitive_linking_contexts)
     if use_rdc:
         device_runtime_linking_context = _create_device_runtime_linking_context(
@@ -174,6 +194,12 @@ def _cuda_library_impl(ctx):
             dlink_rdc_objects = rdc_dlink_inputs,
             dlink_rdc_pic_objects = rdc_pic_dlink_inputs,
         ),
+        coverage_common.instrumented_files_info(
+            ctx,
+            source_attributes = ["srcs", "hdrs"],
+            dependency_attributes = ["deps"],
+            metadata_files = metadata_files,
+        ),
     ]
 
 cuda_library = rule(
@@ -210,5 +236,5 @@ cuda_library = rule(
     },
     fragments = ["cpp"],
     toolchains = use_cpp_toolchain() + use_cuda_toolchain(),
-    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo],
+    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo, InstrumentedFilesInfo],
 )
