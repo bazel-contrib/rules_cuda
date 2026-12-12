@@ -93,6 +93,12 @@ if merged a single depset.
         "archive_rdc_objects": "A depset of rdc objects. cuda_objects only. Gathered from the transitive dependencies for archiving or device linking.",
         "archive_rdc_pic_objects": "A depset of rdc pic objects. cuda_objects only. Gathered from the transitive dependencies for archiving or device linking.",
 
+        # transitive coverage notes only (cuda_objects), selected by the consuming cuda_library like the archive objects:
+        "archive_gcno_objects": "A depset of .gcno files. cuda_objects only. The notes of `objects` and of the transitive dependencies' `objects`.",
+        "archive_gcno_pic_objects": "A depset of .gcno files. cuda_objects only. The notes of `pic_objects` and of the transitive dependencies' `pic_objects`.",
+        "archive_gcno_rdc_objects": "A depset of .gcno files. cuda_objects only. The notes of `rdc_objects` and of the transitive dependencies' `rdc_objects`.",
+        "archive_gcno_rdc_pic_objects": "A depset of .gcno files. cuda_objects only. The notes of `rdc_pic_objects` and of the transitive dependencies' `rdc_pic_objects`.",
+
         # transitive dlink only (cuda_library):
         # NOTE: ideally, we can use the archived library to do the device linking, but the nvlink is not happy with library with *_dlink.o included
         "dlink_rdc_objects": "A depset of rdc objects. cuda_library only. Gathered from the transitive dependencies for device linking.",
