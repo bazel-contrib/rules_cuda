@@ -5,12 +5,16 @@ cuda_library(
     name = "lib",
     srcs = ["kernel.cu"],
     hdrs = ["kernel.cuh"],
+    # Only the analysis tests below use this target; building it needs a real nvcc.
+    tags = ["manual"],
 )
 
 cuda_objects(
     name = "objs",
     srcs = ["kernel.cu"],
     hdrs = ["kernel.cuh"],
+    # Only the analysis tests below use this target; building it needs a real nvcc.
+    tags = ["manual"],
 )
 
 coverage_library_test(
