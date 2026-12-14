@@ -109,13 +109,55 @@ def _coverage_objects_test_impl(ctx):
     for action in actions:
         _assert_instrumented(env, action)
 
-    # Only the rdc pic notes files are metadata, so coverage does not force the non-rdc compiles.
-    _assert_instrumented_files(env, [a for a in actions if _is_rdc(a) and _is_pic(a)])
+    # The notes are metadata of the `cuda_library` that archives the objects, not of this target, so coverage does not
+    # force compiles no link uses.
+    info = analysistest.target_under_test(env)[InstrumentedFilesInfo]
+    asserts.equals(
+        env,
+        sorted(["kernel.cu", "kernel.cuh"]),
+        sorted([f.basename for f in info.instrumented_files.to_list()]),
+    )
+    asserts.equals(env, [], info.metadata_files.to_list())
     return analysistest.end(env)
 
 coverage_objects_test = analysistest.make(
     _coverage_objects_test_impl,
     config_settings = _COVERAGE,
+)
+
+def _assert_objects_notes(env, target, basenames):
+    # The library has no sources of its own: these notes come from the `cuda_objects` it archives. Executed counts are
+    # written under the stem of the object that is linked, so the notes must be exactly those of the variants this
+    # library links, and no others (those would force compiles no link uses).
+    info = analysistest.target_under_test(env)[InstrumentedFilesInfo]
+    asserts.equals(
+        env,
+        sorted(["tests/coverage/_objs/{}/{}".format(target, name) for name in basenames]),
+        sorted([f.short_path for f in info.metadata_files.to_list()]),
+    )
+
+def _coverage_library_with_objects_test_impl(ctx):
+    env = analysistest.begin(ctx)
+
+    # The library archives the non-rdc pic objects of :objs, and no rdc ones.
+    _assert_objects_notes(env, "objs", ["kernel.pic.gcno"])
+    return analysistest.end(env)
+
+coverage_library_with_objects_test = analysistest.make(
+    _coverage_library_with_objects_test_impl,
+    config_settings = _COVERAGE,
+)
+
+def _coverage_rdc_library_with_objects_opt_test_impl(ctx):
+    env = analysistest.begin(ctx)
+
+    # :objs_prefer_pic reports only its pic notes under opt, but the library, without that feature, links non-pic too.
+    _assert_objects_notes(env, "objs_prefer_pic", ["kernel.rdc.gcno", "kernel.rdc.pic.gcno"])
+    return analysistest.end(env)
+
+coverage_rdc_library_with_objects_opt_test = analysistest.make(
+    _coverage_rdc_library_with_objects_opt_test_impl,
+    config_settings = _COVERAGE_OPT,
 )
 
 def _not_instrumented_test_impl(ctx):
