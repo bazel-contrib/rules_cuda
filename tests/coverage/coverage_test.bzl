@@ -7,46 +7,77 @@ _COVERAGE = {
     "//command_line_option:instrumentation_filter": "/tests/coverage[/:]",
 }
 
+_COVERAGE_OPT = dict(_COVERAGE, **{"//command_line_option:compilation_mode": "opt"})
+
+_COVERAGE_FILTERED_OUT = dict(_COVERAGE, **{"//command_line_option:instrumentation_filter": "-/tests/coverage[/:]"})
+
+# Host compiler flags that make gcc write a .gcno: `--coverage` from the toolchain's own `coverage` feature (rules_cc's
+# autoconfigured toolchain), or `-ftest-coverage` from the legacy `gcc_coverage_map_format` feature.
+_HOST_GCOV_FLAGS = [["-Xcompiler", "--coverage"], ["-Xcompiler", "-ftest-coverage"]]
+
 def _compile_actions(env):
     return [a for a in analysistest.target_actions(env) if a.mnemonic == "CudaCompile"]
 
-def _keep_outputs(action):
-    return [f for f in action.outputs.to_list() if f.basename.endswith(".keep")]
+def _object(action):
+    return [f for f in action.outputs.to_list() if f.extension == "o"][0]
 
-def _assert_keeps(env, action):
-    asserts.true(env, "--keep" in action.argv, "--keep missing from {}".format(action.argv))
-    asserts.true(env, "--keep-dir" in action.argv, "--keep-dir missing from {}".format(action.argv))
-    keep_dirs = _keep_outputs(action)
-    asserts.equals(env, 1, len(keep_dirs))
-    if keep_dirs:
-        asserts.equals(env, keep_dirs[0].path, action.argv[action.argv.index("--keep-dir") + 1])
+def _gcno_outputs(action):
+    return [f for f in action.outputs.to_list() if f.extension == "gcno"]
 
-def _assert_not_keeps(env, action):
-    asserts.false(env, "--keep" in action.argv, "unexpected --keep in {}".format(action.argv))
-    asserts.equals(env, [], _keep_outputs(action))
+def _contains(argv, flags):
+    for i in range(len(argv) - len(flags) + 1):
+        if argv[i:i + len(flags)] == flags:
+            return True
+    return False
 
-def _assert_instrumented_files(env, target, keep_dirs):
-    info = target[InstrumentedFilesInfo]
+def _assert_instrumented(env, action):
+    asserts.true(
+        env,
+        any([_contains(action.argv, flags) for flags in _HOST_GCOV_FLAGS]),
+        "host gcov flags missing from {}".format(action.argv),
+    )
+
+    # The .gcda path gcc records must not name the sandbox.
+    asserts.equals(env, "/proc/self/cwd", action.env.get("PWD"))
+
+    # gcc writes the notes file next to the `-o` object, so it must be a declared output there.
+    obj = _object(action)
+    asserts.equals(
+        env,
+        [obj.dirname + "/" + obj.basename[:-len(".o")] + ".gcno"],
+        [f.path for f in _gcno_outputs(action)],
+    )
+
+def _assert_not_instrumented(env, action):
+    asserts.false(env, "-fprofile-arcs" in action.argv, "unexpected gcov flags in {}".format(action.argv))
+    asserts.equals(env, [], _gcno_outputs(action))
+
+def _assert_instrumented_files(env, gcno_actions):
+    info = analysistest.target_under_test(env)[InstrumentedFilesInfo]
     asserts.equals(
         env,
         sorted(["kernel.cu", "kernel.cuh"]),
         sorted([f.basename for f in info.instrumented_files.to_list()]),
     )
-    asserts.equals(
-        env,
-        sorted([f.path for f in keep_dirs]),
-        sorted([f.path for f in info.metadata_files.to_list()]),
-    )
+    expected = [f.path for a in gcno_actions for f in _gcno_outputs(a)]
+    asserts.true(env, len(expected) > 0, "no .gcno files expected in the metadata")
+    asserts.equals(env, sorted(expected), sorted([f.path for f in info.metadata_files.to_list()]))
+
+def _is_pic(action):
+    return _object(action).basename.endswith(".pic.o")
+
+def _is_rdc(action):
+    return "-rdc=true" in action.argv
 
 def _coverage_library_test_impl(ctx):
     env = analysistest.begin(ctx)
     actions = _compile_actions(env)
     asserts.true(env, len(actions) > 0, "no CudaCompile actions")
-    keep_dirs = []
     for action in actions:
-        _assert_keeps(env, action)
-        keep_dirs.extend(_keep_outputs(action))
-    _assert_instrumented_files(env, analysistest.target_under_test(env), keep_dirs)
+        _assert_instrumented(env, action)
+
+    # fastbuild links pic objects only, so only their notes files are coverage metadata.
+    _assert_instrumented_files(env, [a for a in actions if _is_pic(a)])
     return analysistest.end(env)
 
 coverage_library_test = analysistest.make(
@@ -54,20 +85,32 @@ coverage_library_test = analysistest.make(
     config_settings = _COVERAGE,
 )
 
+def _coverage_library_opt_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    actions = _compile_actions(env)
+    asserts.true(env, len(actions) > 0, "no CudaCompile actions")
+    for action in actions:
+        _assert_instrumented(env, action)
+
+    # opt links non-pic objects into binaries and pic objects into shared libraries, like cc_library.
+    _assert_instrumented_files(env, actions)
+    return analysistest.end(env)
+
+coverage_library_opt_test = analysistest.make(
+    _coverage_library_opt_test_impl,
+    config_settings = _COVERAGE_OPT,
+)
+
 def _coverage_objects_test_impl(ctx):
     env = analysistest.begin(ctx)
     actions = _compile_actions(env)
-    rdc_count = len([a for a in actions if "-rdc=true" in a.argv])
-    asserts.true(env, rdc_count > 0, "no rdc CudaCompile actions")
-    asserts.true(env, rdc_count < len(actions), "no non-rdc CudaCompile actions")
-    keep_dirs = []
+    asserts.true(env, len([a for a in actions if _is_rdc(a)]) > 0, "no rdc CudaCompile actions")
+    asserts.true(env, len([a for a in actions if not _is_rdc(a)]) > 0, "no non-rdc CudaCompile actions")
     for action in actions:
-        if "-rdc=true" in action.argv:
-            _assert_keeps(env, action)
-            keep_dirs.extend(_keep_outputs(action))
-        else:
-            _assert_not_keeps(env, action)
-    _assert_instrumented_files(env, analysistest.target_under_test(env), keep_dirs)
+        _assert_instrumented(env, action)
+
+    # Only the rdc pic notes files are metadata, so coverage does not force the non-rdc compiles.
+    _assert_instrumented_files(env, [a for a in actions if _is_rdc(a) and _is_pic(a)])
     return analysistest.end(env)
 
 coverage_objects_test = analysistest.make(
@@ -75,12 +118,19 @@ coverage_objects_test = analysistest.make(
     config_settings = _COVERAGE,
 )
 
-def _coverage_disabled_test_impl(ctx):
+def _not_instrumented_test_impl(ctx):
     env = analysistest.begin(ctx)
     actions = _compile_actions(env)
     asserts.true(env, len(actions) > 0, "no CudaCompile actions")
     for action in actions:
-        _assert_not_keeps(env, action)
+        _assert_not_instrumented(env, action)
+    info = analysistest.target_under_test(env)[InstrumentedFilesInfo]
+    asserts.equals(env, [], info.metadata_files.to_list())
     return analysistest.end(env)
 
-coverage_disabled_test = analysistest.make(_coverage_disabled_test_impl)
+coverage_disabled_test = analysistest.make(_not_instrumented_test_impl)
+
+coverage_filtered_out_test = analysistest.make(
+    _not_instrumented_test_impl,
+    config_settings = _COVERAGE_FILTERED_OUT,
+)

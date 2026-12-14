@@ -135,6 +135,8 @@ jobs:
         if: ${{ matrix.cases.source == 'ubuntu' }}
       - run: cd tests/hermeticity && ./test.sh ${{ (startsWith(matrix.cases.cuda-version, '11') || startsWith(matrix.cases.cuda-version, '12')) && '--allow-non-hermetic' || '' }}
         if: ${{ !startsWith(matrix.cases.os, 'windows') && !startsWith(matrix.cases.toolchain, 'llvm') }} # only run for nvcc on linux
+      - run: cd tests/coverage && ./test.sh
+        if: ${{ !startsWith(matrix.cases.os, 'windows') && !startsWith(matrix.cases.toolchain, 'llvm') }} # gcov coverage of nvcc host code
 
       # Use Bazel 7
       - run: echo "USE_BAZEL_VERSION=7.5.0" >> $GITHUB_ENV
