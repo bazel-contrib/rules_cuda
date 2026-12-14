@@ -49,13 +49,7 @@ def compile(
 
     keep = keep_dirs != None and cuda_toolchain.toolchain_identifier == "nvcc" and ctx.coverage_instrumented()
 
-    # --objdir-as-tempdir would write the kept files next to the object instead of into --keep-dir.
-    cuda_feature_config = cuda_helper.configure_features(
-        ctx,
-        cuda_toolchain,
-        requested_features = [ACTION_NAMES.cuda_compile],
-        unsupported_features = ["nvcc_objdir_as_tempdir"] if keep else None,
-    )
+    cuda_feature_config = cuda_helper.configure_features(ctx, cuda_toolchain, requested_features = [ACTION_NAMES.cuda_compile])
     artifact_category_name = cuda_helper.get_artifact_category_from_action(ACTION_NAMES.cuda_compile, pic, rdc)
 
     basename_counter = {}
