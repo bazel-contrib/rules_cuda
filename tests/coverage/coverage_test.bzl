@@ -2,8 +2,10 @@
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 
+# Fixed compilation mode: the expected notes depend on it, and `-c opt` on the command line would otherwise carry over.
 _COVERAGE = {
     "//command_line_option:collect_code_coverage": True,
+    "//command_line_option:compilation_mode": "fastbuild",
     "//command_line_option:instrumentation_filter": "/tests/coverage[/:]",
 }
 
