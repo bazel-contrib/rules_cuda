@@ -32,10 +32,24 @@ def _cuda_objects_impl(ctx):
                                                   [dep[CudaInfo].archive_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False))
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False))
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True))
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True))
+    # Every compile declares its .gcno file, but a file only forces its compile when it is requested as metadata. This
+    # target requests none: the notes of all variants go to `CudaInfo`, and the `cuda_library` that archives the objects
+    # selects the ones matching its own link, so coverage never forces compiles no link uses (the non-rdc compiles can
+    # fail for sources that need device link, see the note on `DefaultInfo` below).
+    gcno_objects = []
+    gcno_pic_objects = []
+    gcno_rdc_objects = []
+    gcno_rdc_pic_objects = []
+    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False, gcno_files = gcno_objects))
+    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False, gcno_files = gcno_pic_objects))
+    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, gcno_files = gcno_rdc_objects))
+    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, gcno_files = gcno_rdc_pic_objects))
+
+    # merge deps' notes like the archive objects, so the consumer finds the notes of every object it archives
+    archive_gcno_objects = depset(gcno_objects, transitive = [dep[CudaInfo].archive_gcno_objects for dep in attr.deps if CudaInfo in dep])
+    archive_gcno_pic_objects = depset(gcno_pic_objects, transitive = [dep[CudaInfo].archive_gcno_pic_objects for dep in attr.deps if CudaInfo in dep])
+    archive_gcno_rdc_objects = depset(gcno_rdc_objects, transitive = [dep[CudaInfo].archive_gcno_rdc_objects for dep in attr.deps if CudaInfo in dep])
+    archive_gcno_rdc_pic_objects = depset(gcno_rdc_pic_objects, transitive = [dep[CudaInfo].archive_gcno_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     compilation_ctx = cc_common.create_compilation_context(
         headers = common.headers,
@@ -85,6 +99,15 @@ def _cuda_objects_impl(ctx):
             archive_pic_objects = archive_pic_objects,
             archive_rdc_objects = archive_rdc_objects,
             archive_rdc_pic_objects = archive_rdc_pic_objects,
+            archive_gcno_objects = archive_gcno_objects,
+            archive_gcno_pic_objects = archive_gcno_pic_objects,
+            archive_gcno_rdc_objects = archive_gcno_rdc_objects,
+            archive_gcno_rdc_pic_objects = archive_gcno_rdc_pic_objects,
+        ),
+        coverage_common.instrumented_files_info(
+            ctx,
+            source_attributes = ["srcs", "hdrs"],
+            dependency_attributes = ["deps"],
         ),
     ]
 
@@ -115,5 +138,5 @@ code and device link time optimization source files.""",
     },
     fragments = ["cpp"],
     toolchains = use_cpp_toolchain() + use_cuda_toolchain(),
-    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo],
+    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo, InstrumentedFilesInfo],
 )

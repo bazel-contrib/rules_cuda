@@ -329,6 +329,89 @@ def _get_cc_host_compile_flags(ctx):
 
     return filtered_flags
 
+_GCNO_PLACEHOLDER = "__rules_cuda_gcov_gcno_file__"
+
+def _cc_compile_command_line(cc_toolchain, feature_configuration, variables_extension):
+    variables = cc_common.create_compile_variables(
+        cc_toolchain = cc_toolchain,
+        feature_configuration = feature_configuration,
+        user_compile_flags = [],
+        variables_extension = variables_extension,
+    )
+    return cc_common.get_memory_inefficient_command_line(
+        feature_configuration = feature_configuration,
+        action_name = CC_ACTION_NAMES.cpp_compile,
+        variables = variables,
+    )
+
+def _get_cc_host_coverage(ctx, cc_toolchain, feature_configuration):
+    """Get how the cc toolchain's gcov coverage applies to the host compile of this target.
+
+    Toolchains either put their coverage flags in their own `coverage` feature (rules_cc's autoconfigured toolchain
+    adds `--coverage`), which already reaches the host compiler through the toolchain host compile flags, or rely on
+    the legacy `gcc_coverage_map_format` feature, which only expands `-fprofile-arcs -ftest-coverage` when the compile
+    has a `gcov_gcno_file`, as rules_cc's own compiles do. Either way the host compiler then writes a `.gcno` file
+    next to the object it compiles.
+
+    Args:
+        ctx: A [context object](https://bazel.build/rules/lib/ctx).
+        cc_toolchain: A `CcToolchainInfo`.
+        feature_configuration: The cc feature configuration of the target.
+
+    Returns:
+        A struct with `flags`, the host compiler flags to add, and `gcno`, whether the host compile writes a `.gcno`.
+        Both are empty if coverage does not instrument this target or the toolchain has no gcov coverage (for example
+        MSVC or `--experimental_use_llvm_covmap`).
+    """
+    no_coverage = struct(flags = [], gcno = False)
+    if not ctx.coverage_instrumented():
+        return no_coverage
+    if not cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "coverage"):
+        return no_coverage
+    if cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "llvm_coverage_map_format"):
+        return no_coverage
+
+    with_gcno_file = _cc_compile_command_line(cc_toolchain, feature_configuration, {"gcov_gcno_file": _GCNO_PLACEHOLDER})
+    without_gcno_file = _cc_compile_command_line(cc_toolchain, feature_configuration, {})
+    without_coverage = _cc_compile_command_line(
+        cc_toolchain,
+        cc_common.configure_features(
+            ctx = ctx,
+            cc_toolchain = cc_toolchain,
+            requested_features = ctx.features,
+            unsupported_features = ctx.disabled_features + ["coverage"],
+        ),
+        {},
+    )
+    flags = [flag for flag in with_gcno_file if flag not in without_gcno_file and _GCNO_PLACEHOLDER not in flag]
+    toolchain_flags = [flag for flag in without_gcno_file if flag not in without_coverage]
+    return struct(flags = flags, gcno = bool(flags or toolchain_flags))
+
+def _coverage_object_variants(ctx, cc_toolchain, feature_configuration):
+    """Which object variants a cc link uses, so that coverage only collects the `.gcno` files of those.
+
+    Mirrors rules_cc: shared libraries use pic objects when the toolchain supports pic, binaries use them unless
+    compiling with `-c opt` (and the toolchain does not prefer pic for opt binaries). `--force_pic` is not visible to
+    rules outside rules_cc, so under `-c opt --force_pic` the non-pic files are collected as well.
+
+    Args:
+        ctx: A [context object](https://bazel.build/rules/lib/ctx).
+        cc_toolchain: A `CcToolchainInfo`.
+        feature_configuration: The cc feature configuration of the target.
+
+    Returns:
+        A struct with bool fields `pic` and `nopic`.
+    """
+    pic_for_dynamic_libraries = cc_toolchain.needs_pic_for_dynamic_libraries(feature_configuration = feature_configuration)
+    pic_for_binaries = pic_for_dynamic_libraries and (
+        ctx.var["COMPILATION_MODE"] != "opt" or
+        cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "prefer_pic_for_opt_binaries")
+    )
+    return struct(
+        pic = pic_for_dynamic_libraries,
+        nopic = not pic_for_binaries,
+    )
+
 def _create_common(ctx):
     """Helper to gather and process various information from `ctx` object to ease the parameter passing for internal macros.
 
@@ -430,6 +513,10 @@ def _create_cuda_info(
         archive_rdc_objects = None,
         archive_pic_objects = None,
         archive_rdc_pic_objects = None,
+        archive_gcno_objects = None,
+        archive_gcno_pic_objects = None,
+        archive_gcno_rdc_objects = None,
+        archive_gcno_rdc_pic_objects = None,
         dlink_rdc_objects = None,
         dlink_rdc_pic_objects = None):
     """Constructor for `CudaInfo`. See the providers documentation for detail."""
@@ -443,6 +530,10 @@ def _create_cuda_info(
         archive_rdc_objects = archive_rdc_objects if archive_rdc_objects != None else depset([]),
         archive_pic_objects = archive_pic_objects if archive_pic_objects != None else depset([]),
         archive_rdc_pic_objects = archive_rdc_pic_objects if archive_rdc_pic_objects != None else depset([]),
+        archive_gcno_objects = archive_gcno_objects if archive_gcno_objects != None else depset([]),
+        archive_gcno_pic_objects = archive_gcno_pic_objects if archive_gcno_pic_objects != None else depset([]),
+        archive_gcno_rdc_objects = archive_gcno_rdc_objects if archive_gcno_rdc_objects != None else depset([]),
+        archive_gcno_rdc_pic_objects = archive_gcno_rdc_pic_objects if archive_gcno_rdc_pic_objects != None else depset([]),
         dlink_rdc_objects = dlink_rdc_objects if dlink_rdc_objects != None else depset([]),
         dlink_rdc_pic_objects = dlink_rdc_pic_objects if dlink_rdc_pic_objects != None else depset([]),
     )
@@ -703,6 +794,8 @@ cuda_helper = struct(
     get_artifact_name = _get_artifact_name,
     create_compile_variables = _create_compile_variables,
     create_device_link_variables = _create_device_link_variables,
+    get_cc_host_coverage = _get_cc_host_coverage,
+    coverage_object_variants = _coverage_object_variants,
     configure_features = _configure_features,  # wrapped for collecting info from ctx and cuda_toolchain
     get_command_line = config_helper.get_command_line,
     get_tool_for_action = config_helper.get_tool_for_action,

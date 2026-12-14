@@ -1,3 +1,4 @@
+load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_tools//tools/build_defs/cc:action_names.bzl", CC_ACTION_NAMES = "ACTION_NAMES")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("//cuda/private:action_names.bzl", "ACTION_NAMES")
@@ -12,6 +13,7 @@ def compile(
         common,
         pic = False,
         rdc = False,
+        gcno_files = None,
         _prefix = "_objs"):
     """Perform CUDA compilation, return compiled object files.
 
@@ -29,6 +31,8 @@ def compile(
         common: A cuda common object. Can be obtained with `cuda_helper.create_common(ctx)`
         pic: Whether the `srcs` are compiled for position independent code.
         rdc: Whether the `srcs` are compiled for relocatable device code.
+        gcno_files: A list. When coverage instruments this target with gcov and the compiler is nvcc, the `.gcno` file
+            of each compile is appended to this list.
         _prefix: DON'T USE IT! Prefix of the output dir. Exposed for device link to redirect the output.
 
     Returns:
@@ -43,6 +47,11 @@ def compile(
     )
     host_compiler = cc_common.get_tool_for_action(feature_configuration = cc_feature_configuration, action_name = CC_ACTION_NAMES.cpp_compile)
     cuda_compiler = cuda_toolchain.compiler_executable
+
+    # Clang compiles host and device code in one invocation and would apply gcov flags to both, so only nvcc gets them.
+    coverage = struct(flags = [], gcno = False)
+    if cuda_toolchain.toolchain_identifier == "nvcc":
+        coverage = cuda_helper.get_cc_host_coverage(ctx, cc_toolchain, cc_feature_configuration)
 
     cuda_feature_config = cuda_helper.configure_features(ctx, cuda_toolchain, requested_features = [ACTION_NAMES.cuda_compile])
     artifact_category_name = cuda_helper.get_artifact_category_from_action(ACTION_NAMES.cuda_compile, pic, rdc)
@@ -101,11 +110,25 @@ def compile(
 
         args = actions.args()
         args.add_all(cmd)
+        outputs = [obj_file]
+        if coverage.gcno:
+            # nvcc's last step compiles the generated host source straight to the `-o` object, and gcc names the notes
+            # file after that object, so the .gcno lands next to it, e.g. kernel.pic.o -> kernel.pic.gcno. Declaring it
+            # keeps it in the sandbox outputs, where the coverage collector finds it through the metadata files.
+            gcno_file = actions.declare_file(paths.replace_extension(obj_file.basename, ".gcno"), sibling = obj_file)
+            args.add_all(coverage.flags, before_each = "-Xcompiler")
+
+            # gcc records the .gcda path as $PWD plus the object path. Like rules_cc's compiles, use /proc/self/cwd so
+            # the path does not name the sandbox, and the test's GCOV_PREFIX_STRIP moves the .gcda to the coverage dir.
+            env = dict(env, PWD = "/proc/self/cwd")
+            outputs.append(gcno_file)
+            if gcno_files != None:
+                gcno_files.append(gcno_file)
 
         actions.run(
             executable = cuda_compiler,
             arguments = [args],
-            outputs = [obj_file],
+            outputs = outputs,
             inputs = depset([src], transitive = [common.headers, cc_toolchain.all_files, cuda_toolchain.all_files]),
             env = env,
             mnemonic = "CudaCompile",
