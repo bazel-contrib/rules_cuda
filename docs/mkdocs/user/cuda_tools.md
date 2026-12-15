@@ -11,6 +11,7 @@ installation.
 | ------------------------------ | -------------- | --------------------------------------- |
 | `@rules_cuda//tools/nsys`      | Nsight Systems | Trace which kernels and API calls run   |
 | `@rules_cuda//tools/ncu`       | Nsight Compute | Collect per-kernel performance counters |
+| `@rules_cuda//tools/ncu:sudo`  | Nsight Compute | Explicit local profiling through sudo   |
 | `@rules_cuda//tools/cuobjdump` | `cuobjdump`    | List and dump embedded device code      |
 | `@rules_cuda//tools/nvdisasm`  | `nvdisasm`     | Disassemble a cubin                     |
 
@@ -55,21 +56,39 @@ permission requirement on the machine that runs the test, not something these ru
 change. A permission-denied run is a failed profiling attempt, even if the application's
 own checks pass.
 
-For an interactive local run on a restricted machine, Bazel can build as your normal
-user and invoke only the profiler and application through `sudo`:
+For an interactive local run on a restricted machine, use the explicit sudo wrapper.
+Bazel builds as your normal user; only the profiler and application run through sudo:
 
 ```sh
-bazel build //path/to:gpu_binary
-gpu_binary="$(realpath bazel-bin/path/to/gpu_binary)"
-bazel run --run_under=sudo @rules_cuda//tools/ncu -- \
-    --set basic --kernel-name regex:my_kernel "$gpu_binary"
+bazel run \
+    --run_under='@rules_cuda//tools/ncu:sudo --set basic --kernel-name regex:my_kernel' \
+    //path/to:gpu_binary
 ```
 
-Use your project's usual CUDA architecture and build flags in both commands. Here
-`bazel run` runs the `ncu` target, and `--run_under=sudo` prefixes that executable.
-This is a local binary run, not a Bazel test action. For `bazel test` in CI or remote
-execution, provision counter access for the worker's test process; an interactive
-`sudo` prompt on the client cannot grant permissions to a remote test.
+This keeps the GPU binary as the Bazel target and can prompt for authentication.
+The ordinary `ncu` target never invokes sudo, including after a permission error.
+Both variants default to `--target-processes all` and preserve the profiler's exit code.
+
+For local test actions, sudo must be authorized noninteractively in the test's actual
+execution context, including permission to preserve its environment. Disable sandboxed
+and remote test execution for this explicit elevated run:
+
+```sh
+bazel test --strategy=TestRunner=local --cache_test_results=no --test_output=all \
+    --run_under='@rules_cuda//tools/ncu:sudo --set basic --kernel-name regex:my_kernel' \
+    //path/to:gpu_test
+```
+
+The wrapper uses `sudo -E` to request the Bazel test/runfiles environment and adds
+`-n` when `TEST_SRCDIR` identifies a test process. Authentication or policy failures
+fail the test instead of prompting. A terminal's cached sudo authorization may not be
+available to Bazel test processes. Sudo's environment filtering, including removal of
+loader variables, still applies.
+
+Use your project's usual CUDA architecture and build flags. The `:sudo` wrapper is
+an explicit local convenience, not a way to provision worker privileges. For CI or
+remote execution, configure counter access on the worker and use the ordinary `ncu`
+target; a sudo prompt on the client cannot grant permissions to a remote test.
 
 ## Inspect device code
 

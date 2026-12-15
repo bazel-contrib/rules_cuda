@@ -4,6 +4,13 @@ set -euo pipefail
 source "$TEST_SRCDIR/bazel_tools/tools/bash/runfiles/runfiles.bash"
 launcher="$(rlocation '%{launcher}')"
 plain="$(rlocation '%{launcher_without_defaults}')"
+# Put a shim first on PATH: this test never runs the machine's sudo.
+sudo_launcher="$(rlocation '%{sudo_launcher}')"
+mkdir -p "$TEST_TMPDIR/sudo-bin"
+cp "$(rlocation '%{fake_sudo}')" "$TEST_TMPDIR/sudo-bin/sudo"
+chmod +x "$TEST_TMPDIR/sudo-bin/sudo"
+export PATH="$TEST_TMPDIR/sudo-bin:$PATH"
+
 args=(profile -- '/test path/program' 'argument with spaces' '' '$literal')
 defaults=(--default 'value with spaces' "it's quoted" '$literal')
 expected=("${defaults[@]}" "${args[@]}")
@@ -52,3 +59,43 @@ printf '%s %s\n' \
 RUNFILES_DIR='' RUNFILES_MANIFEST_FILE="$manifest" RUNFILES_MANIFEST_ONLY=1 \
   "$TEST_TMPDIR/launcher" "${args[@]}"
 check_args expected
+
+# The explicit sudo target uses the declared tool's runfiles and preserves argv.
+sudo_defaults=(--target-processes all)
+sudo_expected=("${sudo_defaults[@]}" "${args[@]}")
+"$sudo_launcher" "${args[@]}"
+check_args sudo_expected
+EXPECT_LOADER_FILTERING=1 LD_LIBRARY_PATH='/filtered loader path' PYTHONPATH='/filtered python path' \
+  "$sudo_launcher" "${args[@]}"
+check_args sudo_expected
+
+# The ordinary launcher never invokes sudo, including when the tool fails.
+rm "$TEST_TMPDIR/sudo_args"
+FAKE_SUDO_EXIT_CODE=77 "$plain" "${args[@]}"
+check_args args
+test ! -e "$TEST_TMPDIR/sudo_args"
+status=0
+FAKE_SUDO_EXIT_CODE=77 FAKE_TOOL_EXIT_CODE=42 "$plain" "${args[@]}" || status=$?
+test "$status" = 42
+test ! -e "$TEST_TMPDIR/sudo_args"
+
+# Interactive binary runs may prompt, but test actions must never prompt.
+EXPECT_NONINTERACTIVE=0 RUNFILES_DIR="$TEST_SRCDIR" TEST_SRCDIR='' "$sudo_launcher" "${args[@]}"
+check_args sudo_expected
+# Both authentication errors and tool/application failures must remain failures.
+status=0
+FAKE_SUDO_EXIT_CODE=77 "$sudo_launcher" "${args[@]}" || status=$?
+test "$status" = 77
+for code in 1 42; do
+  status=0
+  FAKE_TOOL_EXIT_CODE="$code" "$sudo_launcher" "${args[@]}" || status=$?
+  test "$status" = "$code"
+done
+
+# Run-under execution and manifest-only lookup must not need adjacent runfiles.
+cp "$sudo_launcher" "$TEST_TMPDIR/sudo-launcher"
+RUNFILES_DIR="$TEST_SRCDIR" "$TEST_TMPDIR/sudo-launcher" "${args[@]}"
+check_args sudo_expected
+RUNFILES_DIR='' RUNFILES_MANIFEST_FILE="$manifest" RUNFILES_MANIFEST_ONLY=1 \
+  "$TEST_TMPDIR/sudo-launcher" "${args[@]}"
+check_args sudo_expected

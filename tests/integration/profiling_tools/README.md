@@ -18,13 +18,17 @@ bazel test --@rules_cuda//cuda:archs=sm_89 --test_output=all \
   --run_under='@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o /%q{TEST_UNDECLARED_OUTPUTS_DIR}/report' \
   :probe_x86_64_test
 bazel test --@rules_cuda//cuda:archs=sm_89 --test_output=all \
-  --run_under='@rules_cuda//tools/ncu --section LaunchStats --kernel-name rules_cuda_profile_kernel --launch-count 1' \
+  --run_under='@rules_cuda//tools/ncu --set basic --kernel-name rules_cuda_profile_kernel --launch-count 1' \
   :probe_x86_64_test
 ```
 
 The Systems summary must contain **two** kernel instances, not just a successful
 application exit. Compute must print kernel metrics; `ERR_NVGPUCTRPERM` is a profiling
 failure even when the application's numerical checks pass. Do not silently skip it.
+For interactive local elevation, use
+`bazel run --run_under='@rules_cuda//tools/ncu:sudo --set basic --launch-count 1' :probe`.
+See the [tooling guide](../../../docs/mkdocs/user/cuda_tools.md#profile-kernels)
+for noninteractive test authorization and sudo environment filtering.
 Systems reports appear in the test's `test.outputs` archive/directory. For failure
 propagation, repeat a passing profiler test with `--test_arg=--fail`: Bazel must fail
 and `test.xml` must report the failure. Run Compute and Systems separately.

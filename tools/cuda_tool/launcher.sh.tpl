@@ -15,4 +15,13 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
 %{path_setup}
 
 tool="$(rlocation '%{tool}')"
+if %{sudo}; then
+  # Resolve the tool before elevation. Request the test/runfiles environment
+  # without overriding sudo's filtering of loader variables.
+  sudo_args=(-E)
+  if [[ -n "${TEST_SRCDIR:-}" ]]; then
+    sudo_args+=(-n)
+  fi
+  exec sudo "${sudo_args[@]}" -- "$tool" %{default_args} "$@"
+fi
 exec "$tool" %{default_args} "$@"

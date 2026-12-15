@@ -23,6 +23,7 @@ def _cuda_tool_launcher_impl(ctx):
         template = ctx.file._template,
         output = executable,
         substitutions = {
+            "%{sudo}": "true" if ctx.attr.sudo else "false",
             "%{path_setup}": "\n".join([
                 'export PATH="$(dirname "$(rlocation {})"):$PATH"'.format(_shell_quote(_runfiles_path(ctx, tool)))
                 for tool in path_tools
@@ -56,6 +57,9 @@ cuda_tool_launcher = rule(
         "path_tools": attr.label_list(
             allow_files = True,
             doc = "Single-executable dependencies whose runfiles directories are prepended to PATH.",
+        ),
+        "sudo": attr.bool(
+            doc = "Explicitly invoke the tool and application with sudo -E. Sudo environment filtering still applies; tests require noninteractive authorization.",
         ),
         "tool": attr.label(
             allow_files = True,

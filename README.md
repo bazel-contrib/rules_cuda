@@ -166,6 +166,7 @@ On Linux, run tests under [Nsight Systems](https://docs.nvidia.com/nsight-system
 ```sh
 bazel test --run_under='@rules_cuda//tools/nsys profile --trace=cuda --stats=true -o /tmp/nsys-report' //path/to:gpu_test
 bazel test --run_under=@rules_cuda//tools/ncu //path/to:gpu_test
+bazel run --run_under='@rules_cuda//tools/ncu:sudo --set basic' //path/to:gpu_binary
 bazel run @rules_cuda//tools/cuobjdump -- --list-elf /absolute/path/to/binary
 bazel run @rules_cuda//tools/nvdisasm -- --print-code /absolute/path/to/file.cubin
 ```
