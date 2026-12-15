@@ -1,0 +1,47 @@
+load("@rules_cuda//cuda:defs.bzl", "cuda_library", "cuda_objects")
+load(":default_outputs_test.bzl", "default_outputs_opt_test", "default_outputs_test")
+
+cuda_library(
+    name = "lib",
+    srcs = ["device.cu"],
+    hdrs = ["device.cuh"],
+    tags = ["manual"],
+)
+
+cuda_objects(
+    name = "objects",
+    srcs = ["device.cu"],
+    hdrs = ["device.cuh"],
+    tags = ["manual"],
+)
+
+cuda_library(
+    name = "rdc_lib",
+    srcs = ["kernel.cu"],
+    rdc = True,
+    tags = ["manual"],
+    deps = [":objects"],
+)
+
+# Building a cuda_library must compile each source once, for the archive executables link, and the default outputs of
+# its cuda_objects deps must be the objects that archive holds. With gcc, executables link PIC code outside of -c opt
+# and non-PIC code in -c opt.
+default_outputs_test(
+    name = "lib_default_outputs_test",
+    target_under_test = ":lib",
+)
+
+default_outputs_test(
+    name = "rdc_lib_default_outputs_test",
+    target_under_test = ":rdc_lib",
+)
+
+default_outputs_opt_test(
+    name = "lib_default_outputs_opt_test",
+    target_under_test = ":lib",
+)
+
+default_outputs_opt_test(
+    name = "rdc_lib_default_outputs_opt_test",
+    target_under_test = ":rdc_lib",
+)

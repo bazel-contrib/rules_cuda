@@ -149,13 +149,17 @@ def _cuda_library_impl(ctx):
     libs = [] if lib == None else [lib]
     pic_libs = [] if pic_lib == None else [pic_lib]
 
+    # rules_cc creates the non-PIC archive only when executables link non-PIC code, and links it whenever it exists.
+    # Build only the archive executables link by default; a shared library still gets the PIC one through CcInfo.
+    default_libs = libs or pic_libs
+
     cc_info = cc_common.merge_cc_infos(
         direct_cc_infos = [CcInfo(compilation_context = compilation_ctx, linking_context = linking_ctx)],
         cc_infos = [common.transitive_cc_info],
     )
 
     return [
-        DefaultInfo(files = depset(libs + pic_libs)),
+        DefaultInfo(files = depset(default_libs)),
         OutputGroupInfo(
             lib = libs,
             pic_lib = pic_libs,
