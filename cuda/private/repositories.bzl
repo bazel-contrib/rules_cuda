@@ -430,6 +430,11 @@ def _cuda_component_impl(repository_ctx):
         rename_files = rename_files,
     )
 
+    # Nsight Systems bundles a second copy of its installers after extraction.
+    # They are not used by the installed tools or their runtime support files.
+    if component_name == "nsight_systems":
+        repository_ctx.delete("nsight_systems/.packages")
+
     _patch_nvcc_profile_post(repository_ctx, patch_nvcc_profile)
 
     toolkit_version = repository_ctx.attr.toolkit_version or repository_ctx.attr.version

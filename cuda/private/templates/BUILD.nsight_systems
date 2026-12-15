@@ -1,0 +1,35 @@
+# `bin/nsys` is a relative symlink into the architecture directory, so it also resolves
+# in toolkits that install Nsight Systems under `nsight-systems-<version>/`.
+filegroup(
+    name = "nsys_bin",
+    srcs = glob(
+        ["%{component_name}/bin/nsys"],
+        allow_empty = True,
+    ),
+)
+
+# Keep collection, import/export and stats support, excluding GUI-only payloads.
+# Host libraries are still needed to import traces and export SQLite databases.
+filegroup(
+    name = "nsys_files",
+    srcs = glob(
+        [
+            "%{component_name}/target-linux-*/**",
+            "%{component_name}/host-linux-*/**",
+            "%{component_name}/nsight-systems*/target-linux-*/**",
+            "%{component_name}/nsight-systems*/host-linux-*/**",
+        ],
+        allow_empty = True,
+        exclude = [
+            "%{component_name}/**/.packages/**",
+            "%{component_name}/**/documentation/**",
+            "%{component_name}/**/host-linux-*/Mesa/**",
+            "%{component_name}/**/host-linux-*/Plugins/**",
+            "%{component_name}/**/host-linux-*/resources/**",
+            "%{component_name}/**/host-linux-*/translations/**",
+            "%{component_name}/**/host-linux-*/nsys-ui*",
+            "%{component_name}/**/host-linux-*/libQt6WebEngine*",
+            "%{component_name}/**/host-linux-*/libexec/QtWebEngineProcess",
+        ],
+    ),
+)

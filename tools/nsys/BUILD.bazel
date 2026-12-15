@@ -1,0 +1,12 @@
+load("//tools/cuda_tool:launcher.bzl", "cuda_tool_launcher")
+
+cuda_tool_launcher(
+    name = "nsys",
+    component = "nsight_systems",
+    data = ["@cuda//:nsys_files"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "@cuda//:nsys_bin",
+    tool_name = "nsys",
+    visibility = ["//visibility:public"],
+)

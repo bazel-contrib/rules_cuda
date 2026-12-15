@@ -1,0 +1,8 @@
+# The executable has no support files, so it needs no companion filegroup.
+filegroup(
+    name = "cuobjdump_bin",
+    srcs = glob(
+        ["%{component_name}/bin/cuobjdump"],
+        allow_empty = True,
+    ),
+)

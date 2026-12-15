@@ -1,0 +1,8 @@
+# The executable has no support files, so it needs no companion filegroup.
+filegroup(
+    name = "nvdisasm_bin",
+    srcs = glob(
+        ["%{component_name}/bin/nvdisasm"],
+        allow_empty = True,
+    ),
+)

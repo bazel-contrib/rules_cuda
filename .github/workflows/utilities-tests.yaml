@@ -49,4 +49,8 @@ jobs:
 
       - run: bazelisk test -- //tests/...
 
+      - name: Verify unused CUDA tools are not downloaded
+        if: runner.os == 'Linux'
+        run: bash tests/cuda_tool/lazy_fetch_test.sh
+
       - run: bazelisk shutdown

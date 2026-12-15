@@ -1,4 +1,4 @@
-load("//cuda/private:templates/registry.bzl", "FULL_COMPONENT_NAME")
+load("//cuda/private:templates/registry.bzl", "FULL_COMPONENT_NAME", "OPTIONAL_TOOL_COMPONENTS")
 
 def _is_linux(ctx):
     return ctx.os.name.startswith("linux")
@@ -101,7 +101,11 @@ def _collect_specs(ctx, attr, platform, redist, the_url):
     """
 
     specs = []
-    all_components_on_platform = [k for k in FULL_COMPONENT_NAME if platform in redist.get(_manifest_key(redist, k), {})]
+    all_components_on_platform = [
+        k
+        for k in FULL_COMPONENT_NAME
+        if k not in OPTIONAL_TOOL_COMPONENTS and platform in redist.get(_manifest_key(redist, k), {})
+    ]
     components = attr.components if attr.components else all_components_on_platform
 
     for c in components:

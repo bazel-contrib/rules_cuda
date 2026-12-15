@@ -1,0 +1,16 @@
+load("//tools/cuda_tool:launcher.bzl", "cuda_tool_launcher")
+
+cuda_tool_launcher(
+    name = "ncu",
+    component = "nsight_compute",
+    data = ["@cuda//:ncu_files"],
+    default_args = [
+        "--target-processes",
+        "all",
+    ],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "@cuda//:ncu_bin",
+    tool_name = "ncu",
+    visibility = ["//visibility:public"],
+)

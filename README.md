@@ -157,6 +157,23 @@ findings. With `cuda.redist_json`, include `"sanitizer"` if you explicitly list 
 See the [Compute Sanitizer guide](https://bazel-contrib.github.io/rules_cuda/latest/user/compute_sanitizer/)
 for setup, sanitizer modes, execution requirements, and opt-in GPU fixtures.
 
+### Profiling and binary tools
+
+On Linux, run tests under [Nsight Systems](https://docs.nvidia.com/nsight-systems/) or
+[Nsight Compute](https://docs.nvidia.com/nsight-compute/), and inspect device code with
+`cuobjdump` and `nvdisasm`, using the configured CUDA toolkit:
+
+```sh
+bazel test --run_under='@rules_cuda//tools/nsys profile --trace=cuda --stats=true -o /tmp/nsys-report' //path/to:gpu_test
+bazel test --run_under=@rules_cuda//tools/ncu //path/to:gpu_test
+bazel run @rules_cuda//tools/cuobjdump -- --list-elf /absolute/path/to/binary
+bazel run @rules_cuda//tools/nvdisasm -- --print-code /absolute/path/to/file.cubin
+```
+
+With `cuda.redist_json`, explicitly opt in to `cuobjdump`, `nvdisasm`,
+`nsight_systems` or `nsight_compute` in `components`. Normal CUDA builds do not fetch
+these tools. See the [CUDA tools guide](https://bazel-contrib.github.io/rules_cuda/latest/user/cuda_tools/).
+
 ### Flags
 
 Some flags are defined in [cuda/BUILD.bazel](cuda/BUILD.bazel). To use them, for example:
