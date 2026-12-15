@@ -37,16 +37,39 @@ instrumentation interfaces, so run them as separate invocations.
 
 ## Profile kernels
 
+The test process must already have permission to read GPU performance counters on
+its execution machine. `--run_under` selects the profiler; it does not grant that
+permission. With counter access configured, run:
+
 ```sh
-bazel test \
-    --run_under='@rules_cuda//tools/ncu --section LaunchStats --kernel-name regex:my_kernel' \
+bazel test --test_output=all \
+    --run_under='@rules_cuda//tools/ncu --set basic --kernel-name regex:my_kernel' \
     //path/to:gpu_test
 ```
 
-Nsight Compute reads GPU performance counters. Many systems restrict this to administrators
-and report `ERR_NVGPUCTRPERM`; see NVIDIA's
+`--set basic` collects hardware metrics; `--section LaunchStats` requests launch
+statistics instead. Many systems restrict counter access to administrators and report
+`ERR_NVGPUCTRPERM`; see NVIDIA's
 [ERR_NVGPUCTRPERM](https://developer.nvidia.com/ERR_NVGPUCTRPERM) guidance. This is a
-driver setting on the machine that runs the test, not something Bazel can change.
+permission requirement on the machine that runs the test, not something these rules
+change. A permission-denied run is a failed profiling attempt, even if the application's
+own checks pass.
+
+For an interactive local run on a restricted machine, Bazel can build as your normal
+user and invoke only the profiler and application through `sudo`:
+
+```sh
+bazel build //path/to:gpu_binary
+gpu_binary="$(realpath bazel-bin/path/to/gpu_binary)"
+bazel run --run_under=sudo @rules_cuda//tools/ncu -- \
+    --set basic --kernel-name regex:my_kernel "$gpu_binary"
+```
+
+Use your project's usual CUDA architecture and build flags in both commands. Here
+`bazel run` runs the `ncu` target, and `--run_under=sudo` prefixes that executable.
+This is a local binary run, not a Bazel test action. For `bazel test` in CI or remote
+execution, provision counter access for the worker's test process; an interactive
+`sudo` prompt on the client cannot grant permissions to a remote test.
 
 ## Inspect device code
 
