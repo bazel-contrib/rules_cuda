@@ -15,7 +15,8 @@ installation.
 | `@rules_cuda//tools/nvdisasm`  | `nvdisasm`     | Disassemble a cubin                     |
 
 Each launcher passes its arguments through to the tool. `ncu` additionally defaults to
-`--target-processes all` so that it also profiles child processes.
+`--target-processes all` so that it also profiles child processes. `cuobjdump` also
+includes `nvdisasm` on its runtime search path because dumping SASS invokes it.
 
 ## Trace the kernels a test launches
 
@@ -64,12 +65,13 @@ test launched.
 
 For a local CUDA toolkit, use the [toolchain setup](../index.md#toolchain-detection). The
 installation must contain `bin/cuobjdump`, `bin/nvdisasm`, `bin/nsys` and `bin/ncu`, together
-with the Nsight directories those links point into. Only the tools you launch are required.
+with the Nsight directories those links point into. Only the tools you launch and their dependencies are required.
 The local layout follows NVIDIA's redistributable archives; installs that keep Nsight outside
 the toolkit directory are not supported.
 
 For a hermetic toolkit, the components map to NVIDIA's `cuda_cuobjdump`, `cuda_nvdisasm`,
 `nsight_systems` and `nsight_compute` redistributables. All four tools are opt-in and excluded when `components` is omitted.
+`cuobjdump` requires both the `cuobjdump` and `nvdisasm` components.
 Nsight archives can exceed a gigabyte, so enable only the tools you need.
 Because an explicit list replaces the default, include every component your build needs:
 
@@ -110,11 +112,45 @@ bazel test --test_output=all \
     //path/to:gpu_test
 ```
 
-This example is for local execution. For sandboxed or remote tests, use a wrapper that
-places retained reports in `TEST_UNDECLARED_OUTPUTS_DIR` and temporary files in
-`TEST_TMPDIR`; a client-side `/tmp` path is not the remote worker's output directory.
-Use a separate output path per test/shard/attempt to avoid collisions. The launchers
-pass arguments through and leave report retention and cleanup to the caller.
+For sandboxed or remote tests, Nsight Systems can expand the worker's output directory
+itself. Bazel retains these reports as undeclared test outputs:
+
+```sh
+bazel test --test_output=all \
+    --run_under='@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o /%q{TEST_UNDECLARED_OUTPUTS_DIR}/report' \
+    //path/to:gpu_test
+```
+
+The leading `/` makes the path absolute before substitution (the expanded Linux path
+starts with `//`, which is valid here). Without it, some versions resolve the macro
+relative to the test working directory and fall back to `/tmp`.
+The `%q{ENV_VAR}` substitution is performed by Nsight Systems on the worker, rather
+than by your shell on the client. See the [Nsight Systems output option](https://docs.nvidia.com/nsight-systems/UserGuide/).
+For other report layouts, use a wrapper that places retained reports in
+`TEST_UNDECLARED_OUTPUTS_DIR` and temporary files in `TEST_TMPDIR`.
+Use separate output paths per test/shard/attempt to avoid collisions. The launchers
+leave report retention and cleanup to the caller.
+
+## Cross compilation and remote execution
+
+A profiler must match the CPU architecture of the machine **running the test**.
+The CUDA compiler may run on a different execution platform. With Bazel 9's default
+`--incompatible_bazel_test_exec_run_under`, `bazel test --run_under` builds the launcher
+and its runtime dependencies for the test execution platform. `bazel run` instead uses
+the target configuration. Configure both architectures in `cuda.redist_json.platforms`
+and register the execution platforms and cross compiler appropriate to your workers.
+
+For example, an x86 build worker can compile an ARM GPU test while its `--run_under`
+profiler resolves to the ARM toolkit on a GPU worker. Setting CUDA's
+`--@rules_cuda//cuda:exec_platform=linux-x86_64` pins the compiler components; it does
+not replace the test's execution-platform CPU constraint. Worker scheduling properties
+alone do not change Bazel's platform CPU constraints.
+
+The optional [`tests/integration/profiling_tools`](https://github.com/bazel-contrib/rules_cuda/tree/main/tests/integration/profiling_tools)
+workspace contains a real kernel fixture and separate x86/ARM test execution targets.
+It keeps device constraints on the test action, allowing compile/link actions to stay
+on the compiler execution platform. It is manual because it requires a real GPU,
+driver, and profiling permissions.
 
 ## Execution requirements
 

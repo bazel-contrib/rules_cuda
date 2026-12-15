@@ -59,7 +59,10 @@ module += [f'cuda.toolkit(name = "cuda", version = "12.8.0", components_mapping 
 # A tiny installed Nsight layout exercises extraction cleanup without its SDK.
 archive = work / 'nsys.tar.gz'
 with tarfile.open(archive, 'w:gz') as tar:
-    for path, data in [('bin/nsys', b'#!/bin/sh\necho fake-nsys\n'),
+    # Model the vendor entrypoint that fails when bin/nsys is materialized as a
+    # regular file by remote execution. The real architecture entrypoint works.
+    for path, data in [('bin/nsys', b'#!/bin/sh\necho wrong-entrypoint >&2\nexit 97\n'),
+                       ('target-linux-x64/nsys', b'#!/bin/sh\necho fake-nsys\n'),
                        ('.packages/installer.deb', b'installer copy')]:
         info = tarfile.TarInfo(path)
         info.size, info.mode = len(data), 0o755

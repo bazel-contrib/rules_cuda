@@ -1,2 +1,3 @@
 docs
 examples
+tests/integration/profiling_tools

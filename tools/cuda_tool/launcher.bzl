@@ -13,17 +13,27 @@ def _cuda_tool_launcher_impl(ctx):
     if len(binaries) != 1:
         fail("{} was not found. Install it in the local CUDA toolkit, or include the '{}' component in cuda.redist_json.".format(ctx.attr.tool_name, ctx.attr.component))
     executable = ctx.actions.declare_file(ctx.label.name)
+    path_tools = []
+    for dep in ctx.attr.path_tools:
+        files = dep[DefaultInfo].files.to_list()
+        if len(files) != 1:
+            fail("path_tools must each provide exactly one executable; check the configured CUDA components")
+        path_tools.append(files[0])
     ctx.actions.expand_template(
         template = ctx.file._template,
         output = executable,
         substitutions = {
+            "%{path_setup}": "\n".join([
+                'export PATH="$(dirname "$(rlocation {})"):$PATH"'.format(_shell_quote(_runfiles_path(ctx, tool)))
+                for tool in path_tools
+            ]),
             "%{default_args}": " ".join([_shell_quote(arg) for arg in ctx.attr.default_args]),
             "%{tool}": _runfiles_path(ctx, binaries[0]),
         },
         is_executable = True,
     )
     runfiles = ctx.runfiles()
-    for dep in ctx.attr.data + [ctx.attr.tool, ctx.attr._runfiles]:
+    for dep in ctx.attr.data + ctx.attr.path_tools + [ctx.attr.tool, ctx.attr._runfiles]:
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = dep[DefaultInfo].files))
         runfiles = runfiles.merge(dep[DefaultInfo].default_runfiles)
     return [DefaultInfo(executable = executable, runfiles = runfiles)]
@@ -42,6 +52,10 @@ cuda_tool_launcher = rule(
         ),
         "default_args": attr.string_list(
             doc = "Arguments placed before those given on the command line.",
+        ),
+        "path_tools": attr.label_list(
+            allow_files = True,
+            doc = "Single-executable dependencies whose runfiles directories are prepended to PATH.",
         ),
         "tool": attr.label(
             allow_files = True,

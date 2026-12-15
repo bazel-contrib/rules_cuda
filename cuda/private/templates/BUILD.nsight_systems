@@ -1,9 +1,12 @@
-# `bin/nsys` is a relative symlink into the architecture directory, so it also resolves
-# in toolkits that install Nsight Systems under `nsight-systems-<version>/`.
+# Select the executable in its actual runtime directory. `bin/nsys` depends on
+# symlink resolution, which remote input staging may replace with file contents.
 filegroup(
     name = "nsys_bin",
     srcs = glob(
-        ["%{component_name}/bin/nsys"],
+        ["%{component_name}/target-linux-*/nsys"],
+        allow_empty = True,
+    ) or glob(
+        ["%{component_name}/nsight-systems*/target-linux-*/nsys"],
         allow_empty = True,
     ),
 )

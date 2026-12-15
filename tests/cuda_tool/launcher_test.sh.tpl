@@ -46,7 +46,9 @@ printf '%s %s\n' \
   bazel_tools/tools/bash/runfiles/runfiles.bash \
   "$TEST_SRCDIR/bazel_tools/tools/bash/runfiles/runfiles.bash" \
   "$TEST_WORKSPACE/tests/cuda_tool/fake_tool.sh" \
-  "$TEST_SRCDIR/$TEST_WORKSPACE/tests/cuda_tool/fake_tool.sh" > "$manifest"
+  "$TEST_SRCDIR/$TEST_WORKSPACE/tests/cuda_tool/fake_tool.sh" \
+  "$TEST_WORKSPACE/tests/cuda_tool/helper.sh" \
+  "$TEST_SRCDIR/$TEST_WORKSPACE/tests/cuda_tool/helper.sh" > "$manifest"
 RUNFILES_DIR='' RUNFILES_MANIFEST_FILE="$manifest" RUNFILES_MANIFEST_ONLY=1 \
   "$TEST_TMPDIR/launcher" "${args[@]}"
 check_args expected

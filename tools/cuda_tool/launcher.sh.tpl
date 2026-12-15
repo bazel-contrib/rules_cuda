@@ -12,5 +12,7 @@ source "${RUNFILES_DIR:-/dev/null}/$f" 2>/dev/null || \
   { echo>&2 "ERROR: cannot find $f"; exit 1; }; f=; set -e
 # --- end runfiles.bash initialization v3 ---
 
+%{path_setup}
+
 tool="$(rlocation '%{tool}')"
 exec "$tool" %{default_args} "$@"
