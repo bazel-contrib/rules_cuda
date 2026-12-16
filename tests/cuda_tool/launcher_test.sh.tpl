@@ -82,6 +82,33 @@ test ! -e "$TEST_TMPDIR/sudo_args"
 # Interactive binary runs may prompt, but test actions must never prompt.
 EXPECT_NONINTERACTIVE=0 RUNFILES_DIR="$TEST_SRCDIR" TEST_SRCDIR='' "$sudo_launcher" "${args[@]}"
 check_args sudo_expected
+
+# A run-under launcher must not pass its own runfiles environment to the app.
+cp "$sudo_launcher" "$TEST_TMPDIR/run-under"
+ln -s "$TEST_SRCDIR" "$TEST_TMPDIR/run-under.runfiles"
+EXPECT_NONINTERACTIVE=0 EXPECT_NO_RUNFILES_ENV=1 TEST_SRCDIR='' \
+  env -u RUNFILES_DIR -u RUNFILES_MANIFEST_FILE -u RUNFILES_MANIFEST_ONLY \
+  "$TEST_TMPDIR/run-under" "${args[@]}"
+check_args sudo_expected
+
+# Preserve caller-provided test trees and explicitly empty manifest-only values.
+EXPECT_RUNFILES_DIR="$TEST_SRCDIR" EXPECT_RUNFILES_MANIFEST_FILE=unset EXPECT_RUNFILES_MANIFEST_ONLY=unset \
+  RUNFILES_DIR="$TEST_SRCDIR" env -u RUNFILES_MANIFEST_FILE -u RUNFILES_MANIFEST_ONLY \
+  "$sudo_launcher" "${args[@]}"
+check_args sudo_expected
+EXPECT_RUNFILES_DIR='' EXPECT_RUNFILES_MANIFEST_FILE="$manifest" EXPECT_RUNFILES_MANIFEST_ONLY=1 \
+  RUNFILES_DIR='' RUNFILES_MANIFEST_FILE="$manifest" RUNFILES_MANIFEST_ONLY=1 \
+  "$sudo_launcher" "${args[@]}"
+check_args sudo_expected
+
+# The unprivileged branch must restore the same incoming environment.
+cp "$plain" "$TEST_TMPDIR/run-under-plain"
+ln -s "$TEST_SRCDIR" "$TEST_TMPDIR/run-under-plain.runfiles"
+EXPECT_NO_RUNFILES_ENV=1 TEST_SRCDIR='' \
+  env -u RUNFILES_DIR -u RUNFILES_MANIFEST_FILE -u RUNFILES_MANIFEST_ONLY \
+  "$TEST_TMPDIR/run-under-plain" "${args[@]}"
+check_args args
+
 # Both authentication errors and tool/application failures must remain failures.
 status=0
 FAKE_SUDO_EXIT_CODE=77 "$sudo_launcher" "${args[@]}" || status=$?

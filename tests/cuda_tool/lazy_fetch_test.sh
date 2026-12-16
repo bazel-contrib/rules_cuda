@@ -89,5 +89,5 @@ mv MODULE.with-nsys MODULE.bazel
 bazel --output_base="$work/output" build @cuda//:nsys_bin
 binary="$(bazel --output_base="$work/output" cquery @cuda//:nsys_bin --output=files)"
 exec_root="$(bazel --output_base="$work/output" info execution_root)"
-test -f "$exec_root/$binary"
+test "$("$exec_root/$binary")" = fake-nsys
 test ! -e "$exec_root/$(dirname "$binary")/../.packages"
