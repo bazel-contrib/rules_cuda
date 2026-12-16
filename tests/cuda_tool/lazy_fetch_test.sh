@@ -48,6 +48,8 @@ for component in ['cuobjdump', 'nvdisasm', 'nsight_compute', 'nsight_systems']:
     missing = (work / ('should-not-fetch-' + component + '.tar.xz')).as_uri()
     if component == 'nsight_systems':
         nsys_index = len(module)
+    if component == 'nsight_compute':
+        ncu_index = len(module)
     module.append(f'cuda.component(name = "{name}", component_name = "{component}", '
                   f'version = "12.8.93", url = {json.dumps(missing)}, sha256 = "{"0" * 64}")')
     mapping[component] = '@' + name
@@ -71,6 +73,22 @@ module[nsys_index] = ('cuda.component(name = "unused_nsight_systems", component_
                      f'version = "12.8.93", url = {json.dumps(archive.as_uri())}, '
                      f'sha256 = "{hashlib.sha256(archive.read_bytes()).hexdigest()}")')
 (work / 'MODULE.with-nsys').write_text('\n'.join(module) + '\n')
+
+# Import is an offline mode: profiling-only defaults make real NCU reject it.
+archive = work / 'ncu.tar.gz'
+with tarfile.open(archive, 'w:gz') as tar:
+    data = b'''#!/bin/sh
+test "$#" = 5 && test "$1" = --import && test -f "$2" &&
+test "$3" = --page && test "$4" = raw && test "$5" = --csv || exit 97
+echo fake-ncu-import
+'''
+    info = tarfile.TarInfo('ncu')
+    info.size, info.mode = len(data), 0o755
+    tar.addfile(info, io.BytesIO(data))
+module[ncu_index] = ('cuda.component(name = "unused_nsight_compute", component_name = "nsight_compute", '
+                     f'version = "12.8.93", url = {json.dumps(archive.as_uri())}, '
+                     f'sha256 = "{hashlib.sha256(archive.read_bytes()).hexdigest()}")')
+(work / 'MODULE.with-ncu').write_text('\n'.join(module) + '\n')
 PY
 
 cd "$work"
@@ -91,3 +109,16 @@ binary="$(bazel --output_base="$work/output" cquery @cuda//:nsys_bin --output=fi
 exec_root="$(bazel --output_base="$work/output" info execution_root)"
 test "$("$exec_root/$binary")" = fake-nsys
 test ! -e "$exec_root/$(dirname "$binary")/../.packages"
+
+# Exercise both public launchers, without CUDA, counters, or actual elevation.
+mv MODULE.with-ncu MODULE.bazel
+report="$work/report with spaces.ncu-rep"
+touch "$report"
+test "$(bazel --output_base="$work/output" run @rules_cuda//tools/ncu -- --import "$report" --page raw --csv)" = fake-ncu-import
+mkdir "$work/sudo-bin"
+cp "$rules_cuda/tests/cuda_tool/fake_sudo.sh" "$work/sudo-bin/sudo"
+chmod +x "$work/sudo-bin/sudo"
+bazel --output_base="$work/output" run --script_path="$work/import.sh" \
+  @rules_cuda//tools/ncu:sudo -- --import "$report" --page raw --csv
+test "$(PATH="$work/sudo-bin:$PATH" TEST_TMPDIR="$work" TEST_SRCDIR='' EXPECT_NONINTERACTIVE=0 \
+  "$work/import.sh")" = fake-ncu-import

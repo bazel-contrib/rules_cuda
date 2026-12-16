@@ -15,8 +15,8 @@ installation.
 | `@rules_cuda//tools/cuobjdump` | `cuobjdump`    | List and dump embedded device code      |
 | `@rules_cuda//tools/nvdisasm`  | `nvdisasm`     | Disassemble a cubin                     |
 
-Each launcher passes its arguments through to the tool. `ncu` additionally defaults to
-`--target-processes all` so that it also profiles child processes. `cuobjdump` also
+Each launcher passes its arguments through to the tool. For child-process profiling,
+pass `--target-processes all` to `ncu` explicitly. `cuobjdump` also
 includes `nvdisasm` on its runtime search path because dumping SASS invokes it.
 
 ## Trace the kernels a test launches
@@ -43,8 +43,8 @@ its execution machine. `--run_under` selects the profiler; it does not grant tha
 permission. With counter access configured, run:
 
 ```sh
-bazel test --test_output=all \
-    --run_under='@rules_cuda//tools/ncu --set basic --kernel-name regex:my_kernel' \
+bazel test --cache_test_results=no --test_output=all \
+    --run_under='@rules_cuda//tools/ncu --target-processes all --set basic --kernel-name regex:my_kernel' \
     //path/to:gpu_test
 ```
 
@@ -67,7 +67,7 @@ bazel run \
 
 This keeps the GPU binary as the Bazel target and can prompt for authentication.
 The ordinary `ncu` target never invokes sudo, including after a permission error.
-Both variants default to `--target-processes all` and preserve the profiler's exit code.
+Both variants preserve the profiler's exit code and pass its options through unchanged.
 
 For local test actions, sudo must be authorized noninteractively in the test's actual
 execution context, including permission to preserve its environment. Disable sandboxed
@@ -85,10 +85,46 @@ fail the test instead of prompting. A terminal's cached sudo authorization may n
 available to Bazel test processes. Sudo's environment filtering, including removal of
 loader variables, still applies.
 
+When authorization is tied to your terminal, generate a launcher and execute it from
+that terminal. This also works with a Bazel test target and retains its test environment:
+
+```sh
+profile_dir="$(mktemp -d)"
+bazel run --script_path="$profile_dir/run.sh" \
+    --run_under="@rules_cuda//tools/ncu:sudo --target-processes all --set basic --export $profile_dir/kernels" \
+    //path/to:gpu_test
+sudo -v
+"$profile_dir/run.sh"
+```
+
+Generating the script builds without executing the test. Running it executes the test
+locally, without using Bazel's test-result cache. The directory retains the script and
+report; remove it after use. Sudo policy must still permit the requested environment.
+
 Use your project's usual CUDA architecture and build flags. The `:sudo` wrapper is
 an explicit local convenience, not a way to provision worker privileges. For CI or
 remote execution, configure counter access on the worker and use the ordinary `ncu`
 target; a sudo prompt on the client cannot grant permissions to a remote test.
+
+## Read an existing kernel report
+
+Report import runs without GPU counter access or sudo:
+
+```sh
+bazel run @rules_cuda//tools/ncu -- \
+    --import /absolute/path/to/kernels.ncu-rep --page raw --csv > metrics.csv
+```
+
+Import mode rejects profiling-only options such as `--target-processes`; the launcher
+does not inject them. CSV layout and metric units depend on the Nsight Compute version,
+so inspect the header and units when parsing it. Check the profiler's exit status and
+that the report contains the intended kernels; application success alone does not
+establish that counters were collected.
+
+For short diagnostic captures, restrict kernel names and use `--launch-count` to bound
+collection. Replay adds overhead, so do not treat instrumented application latency as
+normal throughput. Record the selected `--cache-control` and `--clock-control` settings
+when comparing results; cache reuse and GPU clock changes can affect the comparison.
 
 ## Inspect device code
 
