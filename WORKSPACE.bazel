@@ -20,9 +20,9 @@ bazel_features_deps()
 
 http_archive(
     name = "rules_cc",
-    sha256 = "458b658277ba51b4730ea7a2020efdf1c6dcadf7d30de72e37f4308277fa8c01",
-    strip_prefix = "rules_cc-0.2.16",
-    url = "https://github.com/bazelbuild/rules_cc/releases/download/0.2.16/rules_cc-0.2.16.tar.gz",
+    sha256 = "e1922c18da2a3b8514a45d9c086ed840468c93b8ff1449f25bb837006733729e",
+    strip_prefix = "rules_cc-0.2.31",
+    url = "https://github.com/bazelbuild/rules_cc/releases/download/0.2.31/rules_cc-0.2.31.tar.gz",
 )
 
 load("@rules_cc//cc:extensions.bzl", "compatibility_proxy_repo")
