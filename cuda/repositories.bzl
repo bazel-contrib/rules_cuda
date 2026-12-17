@@ -1,6 +1,6 @@
+load("//cuda/private:component.bzl", _cuda_component = "cuda_component")
 load(
     "//cuda/private:repositories.bzl",
-    _cuda_component = "cuda_component",
     _cuda_redist_json = "cuda_redist_json",
     _cuda_toolkit = "cuda_toolkit",
     _default_components_mapping = "default_components_mapping",
