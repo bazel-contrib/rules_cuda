@@ -57,13 +57,7 @@ def _compiler_device_link(
         fail("device link is only meaningful on building relocatable device code")
 
     actions = ctx.actions
-    cc_feature_configuration = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-        requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
-    )
-    host_compiler = cc_common.get_tool_for_action(feature_configuration = cc_feature_configuration, action_name = CC_ACTION_NAMES.cpp_compile)
+    host_compiler = cc_common.get_tool_for_action(feature_configuration = common.cc_feature_config, action_name = CC_ACTION_NAMES.cpp_compile)
     cuda_compiler = cuda_toolchain.compiler_executable
     cuda_toolkit = find_cuda_toolkit(ctx)
     device_runtime_static_libs = cuda_toolkit.device_runtime_static_libs
@@ -213,6 +207,7 @@ def _wrapper_device_link(
     compile_common = cuda_helper.create_common_info(
         # this is useless
         cuda_archs_info = common.cuda_archs_info,
+        cc_feature_config = common.cc_feature_config,
         headers = [fatbin_h, register_h],
         transitive_headers = [common.headers],
         defines = [

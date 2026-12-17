@@ -112,18 +112,12 @@ def _cuda_library_impl(ctx):
         local_defines = depset(common.host_local_defines),
     )
 
-    cc_feature_config = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-        requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
-    )
     linking_contexts = list(common.transitive_linking_contexts)
     if use_rdc:
         device_runtime_linking_context = _create_device_runtime_linking_context(
             ctx,
             cc_toolchain,
-            cc_feature_config,
+            common.cc_feature_config,
             find_cuda_toolkit(ctx).device_runtime_static_libs,
         )
         if device_runtime_linking_context != None:
@@ -132,7 +126,7 @@ def _cuda_library_impl(ctx):
     linking_ctx, linking_outputs = cc_common.create_linking_context_from_compilation_outputs(
         name = ctx.attr.name,
         actions = ctx.actions,
-        feature_configuration = cc_feature_config,
+        feature_configuration = common.cc_feature_config,
         cc_toolchain = cc_toolchain,
         compilation_outputs = cc_common.create_compilation_outputs(objects = archive_content, pic_objects = pic_archive_content),
         user_link_flags = common.host_link_flags,

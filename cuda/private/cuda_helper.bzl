@@ -183,6 +183,7 @@ def _get_cuda_archs_info(ctx):
 
 def _create_common_info(
         cuda_archs_info = None,
+        cc_feature_config = None,
         sysroot = None,
         includes = [],
         quote_includes = [],
@@ -209,6 +210,7 @@ def _create_common_info(
 
     Args:
         cuda_archs_info: `CudaArchsInfo`.
+        cc_feature_config: The C++ `FeatureConfiguration` configured for this target.
         sysroot: The `sysroot`.
         includes: include paths. Can be used with `#include <...>` and `#include "..."`.
         quote_includes: include paths. Can be used with `#include "..."`.
@@ -233,6 +235,7 @@ def _create_common_info(
     """
     return struct(
         cuda_archs_info = cuda_archs_info,
+        cc_feature_config = cc_feature_config,
         sysroot = sysroot,
         includes = includes,
         quote_includes = quote_includes,
@@ -261,34 +264,26 @@ def _get_cc_sysroot(ctx):
     cuda_toolchain = find_cuda_toolchain(ctx)
     return getattr(cuda_toolchain, "cc_sysroot", None)
 
-def _get_cc_host_compile_flags(ctx):
+def _get_cc_host_compile_flags(ctx, cc_toolchain, cc_feature_config):
     dummy_src = "__rules_cuda_host_compile_source__"
     dummy_out = "__rules_cuda_host_compile_output__"
     user_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.cxxopts
 
     cuda_toolchain = find_cuda_toolchain(ctx)
 
-    cc_toolchain = find_cpp_toolchain(ctx)
-    if cc_toolchain == None:
+    if cc_toolchain == None or cc_feature_config == None:
         return []
-
-    feature_configuration = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-        requested_features = ctx.features,
-        unsupported_features = ctx.disabled_features,
-    )
 
     variables = cc_common.create_compile_variables(
         cc_toolchain = cc_toolchain,
-        feature_configuration = feature_configuration,
+        feature_configuration = cc_feature_config,
         user_compile_flags = [],
         source_file = dummy_src,
         output_file = dummy_out,
     )
 
     command_line = cc_common.get_memory_inefficient_command_line(
-        feature_configuration = feature_configuration,
+        feature_configuration = cc_feature_config,
         action_name = CC_ACTION_NAMES.cpp_compile,
         variables = variables,
     )
@@ -384,7 +379,17 @@ def _create_common(ctx):
     host_link_flags = []
     if hasattr(attr, "host_linkopts"):
         host_link_flags.extend([i for i in attr.host_linkopts])
-    toolchain_host_compile_flags = _get_cc_host_compile_flags(ctx)
+    cc_toolchain = find_cpp_toolchain(ctx)
+    cc_feature_config = None
+    if cc_toolchain != None:
+        cc_feature_config = cc_common.configure_features(
+            ctx = ctx,
+            cc_toolchain = cc_toolchain,
+            requested_features = ctx.features,
+            unsupported_features = ctx.disabled_features,
+        )
+
+    toolchain_host_compile_flags = _get_cc_host_compile_flags(ctx, cc_toolchain, cc_feature_config)
     for dep in attr.deps:
         if CudaInfo in dep:
             defines.extend(dep[CudaInfo].defines.to_list())
@@ -396,6 +401,7 @@ def _create_common(ctx):
 
     return _create_common_info(
         cuda_archs_info = _get_cuda_archs_info(ctx),
+        cc_feature_config = cc_feature_config,
         sysroot = _get_cc_sysroot(ctx),
         includes = includes,
         quote_includes = quote_includes,
