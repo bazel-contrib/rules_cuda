@@ -7,6 +7,25 @@ load("//cuda/private:providers.bzl", "CudaInfo")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_HDRS", "ALLOW_CUDA_SRCS")
 load("//cuda/private:toolchain.bzl", "find_cuda_toolchain", "use_cuda_toolchain")
 
+def _use_pic_for_binaries(ctx, cc_toolchain):
+    """Returns whether executables link PIC objects, as rules_cc decides it when it archives a cuda_library.
+
+    `--force_pic` is not readable from Starlark; under it in opt mode this returns False for toolchains without
+    prefer_pic_for_opt_binaries, which only makes the default output the rdc variant no executable links.
+    """
+    feature_configuration = cc_common.configure_features(
+        ctx = ctx,
+        cc_toolchain = cc_toolchain,
+        requested_features = ctx.features,
+        unsupported_features = ctx.disabled_features,
+    )
+    if not cc_toolchain.needs_pic_for_dynamic_libraries(feature_configuration = feature_configuration):
+        return False
+    return ctx.var["COMPILATION_MODE"] != "opt" or cc_common.is_enabled(
+        feature_configuration = feature_configuration,
+        feature_name = "prefer_pic_for_opt_binaries",
+    )
+
 def _cuda_objects_impl(ctx):
     attr = ctx.attr
     cuda_helper.check_srcs_extensions(ctx, ALLOW_CUDA_SRCS + ALLOW_CUDA_HDRS, "cuda_object")
@@ -36,6 +55,7 @@ def _cuda_objects_impl(ctx):
     pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False))
     rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True))
     rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True))
+    use_pic = _use_pic_for_binaries(ctx, cc_toolchain)
 
     compilation_ctx = cc_common.create_compilation_context(
         headers = common.headers,
@@ -52,19 +72,14 @@ def _cuda_objects_impl(ctx):
     )
 
     return [
-        # default output is only enabled for rdc_objects, otherwise, when you build with
+        # default output is only enabled for the rdc objects a consuming cuda_library archives for executables,
+        # otherwise, when you build with
         #
         # > bazel build //cuda_objects/that/needs/rdc/...
         #
-        # compiling errors might be trigger due to objects and pic_objects been built if srcs require device link
-        DefaultInfo(
-            files = depset(transitive = [
-                # objects,
-                # pic_objects,
-                rdc_objects,
-                # rdc_pic_objects,
-            ]),
-        ),
+        # compiling errors might be trigger due to objects and pic_objects been built if srcs require device link,
+        # and the other rdc variant would run nvcc a second time for objects no executable links.
+        DefaultInfo(files = rdc_pic_objects if use_pic else rdc_objects),
         OutputGroupInfo(
             objects = objects,
             pic_objects = pic_objects,
