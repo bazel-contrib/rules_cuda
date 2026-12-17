@@ -224,6 +224,10 @@ sandbox and remote-execution inputs; pruning installers also reduces the extract
 repository size. Neither changes the full vendor archive retained in Bazel's repository cache.
 
 Nsight Systems writes `.nsys-rep` captures; `--stats=true` also creates a SQLite export.
+Keep the original `.nsys-rep` when retaining evidence. SQLite exports can be regenerated
+from it; after validating an analysis, remove unneeded exports to reduce disk use.
+The launcher does not delete user reports or their derived analysis files.
+
 Use a short representative workload and select only the trace domains you need.
 For CUDA-only inspection, `--sample=none --cpuctxsw=none` avoids unrelated CPU samples
 and context-switch events. Keep reports in a dedicated temporary directory when you
@@ -232,7 +236,7 @@ only need the printed statistics:
 ```sh
 report_dir="$(mktemp -d)"
 trap 'rm -rf -- "$report_dir"' EXIT
-bazel test --test_output=all \
+bazel test --cache_test_results=no --test_output=all \
     --run_under="@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o $report_dir/report" \
     //path/to:gpu_test
 ```
@@ -241,7 +245,7 @@ For sandboxed or remote tests, Nsight Systems can expand the worker's output dir
 itself. Bazel retains these reports as undeclared test outputs:
 
 ```sh
-bazel test --test_output=all \
+bazel test --cache_test_results=no --test_output=all \
     --run_under='@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o /%q{TEST_UNDECLARED_OUTPUTS_DIR}/report' \
     //path/to:gpu_test
 ```
