@@ -22,19 +22,40 @@ includes `nvdisasm` on its runtime search path because dumping SASS invokes it.
 ## Trace the kernels a test launches
 
 ```sh
-bazel test \
+bazel test --cache_test_results=no --test_output=all \
     --run_under='@rules_cuda//tools/nsys profile --trace=cuda --stats=true --force-overwrite=true -o /tmp/report' \
     //path/to:gpu_test
 ```
 
 `--stats=true` prints summaries such as `cuda_gpu_kern_sum`, which lists each kernel that
 ran and how many times. This answers "does this test reach that kernel?" without
-instrumenting the code. Give `-o` a writable path: a test's working directory is not a
+instrumenting the code. Give each concurrent test/run a distinct report prefix.
+Give `-o` a writable path: a test's working directory is not a
 good place for the report. Use `--test_output=all` to see the summary.
 
 Do not combine Nsight Systems or Nsight Compute with
 [Compute Sanitizer](compute_sanitizer.md) in one run. They use overlapping CUDA
 instrumentation interfaces, so run them as separate invocations.
+
+## Select the workload process
+
+Whole-process traces can include model preparation, autotuning and other GPU work
+before the application starts processing inputs. Attribute kernels to their process
+and measurement phase before selecting a hotspot. For example, a kernel in an engine
+builder may never execute in the application's inference process.
+
+When the test launches a separate GPU worker, restrict NCU collection to that worker's
+executable name as well as the kernel:
+
+```sh
+bazel test --cache_test_results=no --test_output=all \
+    --run_under='@rules_cuda//tools/ncu --target-processes all --target-processes-filter my_gpu_worker --kernel-name regex:my_kernel --launch-skip 10 --launch-count 3 --set basic' \
+    //path/to:gpu_test
+```
+
+Replace `my_gpu_worker` with the executable name observed in the trace. The launcher
+passes these filters through; it does not infer the workload process. Skipping launches
+can avoid some setup work, but does not by itself establish a steady-state region.
 
 ## Profile kernels
 
@@ -101,6 +122,13 @@ Generating the script builds without executing the test. Running it executes the
 locally, without using Bazel's test-result cache. The directory retains the script and
 report; remove it after use. Sudo policy must still permit the requested environment.
 
+The application also runs with elevated credentials. Its engine/cache/lock paths can
+conflict with files from ordinary runs, even when the report path is unique. Use
+application-supported per-run paths for those files and restore ownership of the
+outputs you need afterward. The profiler's `--export` option isolates its report, not
+the application's caches. Do not delete a shared lock or change filesystem protection
+policy to make a profiling run proceed.
+
 Use your project's usual CUDA architecture and build flags. The `:sudo` wrapper is
 an explicit local convenience, not a way to provision worker privileges. For CI or
 remote execution, configure counter access on the worker and use the ordinary `ncu`
@@ -117,7 +145,11 @@ bazel run @rules_cuda//tools/ncu -- \
 
 Import mode rejects profiling-only options such as `--target-processes`; the launcher
 does not inject them. CSV layout and metric units depend on the Nsight Compute version,
-so inspect the header and units when parsing it. Check the profiler's exit status and
+so inspect the header and units when parsing it. Raw CSV can use one kernel per row
+with metrics as columns and a separate units row, rather than one metric per row.
+Validate the requested numeric counters for each captured launch; a nonempty CSV is
+not sufficient. Keep the original report so it can be re-exported without recollection.
+Check the profiler's exit status and
 that the report contains the intended kernels; application success alone does not
 establish that counters were collected.
 
@@ -125,6 +157,21 @@ For short diagnostic captures, restrict kernel names and use `--launch-count` to
 collection. Replay adds overhead, so do not treat instrumented application latency as
 normal throughput. Record the selected `--cache-control` and `--clock-control` settings
 when comparing results; cache reuse and GPU clock changes can affect the comparison.
+
+## Replay and completion checks
+
+Kernel replay can change timing and interactions with asynchronous producers or IPC.
+Compare failures with an ordinary run before attributing them to application memory
+handling. Application replay can help investigate replay sensitivity, but requires
+repeatable execution and kernel matching; it is not a general fix for nondeterministic
+workloads. Check the installed tool's supported replay options.
+
+Bazel's test timeout includes application setup, collection and report flushing. Allow
+for profiler overhead, or prepare expensive inputs before starting the capture. A
+forced shutdown and a partial report do not establish successful profiling. Conversely,
+an application can exit zero while NCU reports that no kernels matched. Require the
+application's own completion checks, a report containing the intended kernels and the
+requested counters. Preserve logs and actual exit codes for unsuccessful attempts.
 
 ## Inspect device code
 
