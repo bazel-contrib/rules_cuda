@@ -2,6 +2,11 @@ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 
 package(default_visibility = ["//visibility:private"])
 
+exports_files(
+    ["component.bzl"],
+    visibility = ["//tests:__subpackages__"],
+)
+
 bzl_library(
     name = "bzl_srcs",
     srcs = glob(["**/*.bzl"]),
@@ -17,4 +22,11 @@ bzl_library(
         "@bazel_tools//tools/cpp:cc_toolchain_config_lib.bzl",
         "@bazel_tools//tools/cpp:toolchain_utils.bzl",
     ],
+)
+
+# Only rules_cuda's own .bzl files, without the deps of :bzl_srcs.
+filegroup(
+    name = "own_bzl_srcs",
+    srcs = glob(["**/*.bzl"]),
+    visibility = ["//tests:__subpackages__"],
 )
