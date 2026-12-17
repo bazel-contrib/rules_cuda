@@ -34,10 +34,9 @@ def device_link(
     Returns:
         An deviced linked object `File`.
     """
-    cuda_feature_config = cuda_helper.configure_features(ctx, cuda_toolchain, requested_features = [ACTION_NAMES.device_link])
-    if cuda_helper.is_enabled(cuda_feature_config, "supports_compiler_device_link"):
-        return _compiler_device_link(ctx, cuda_toolchain, cc_toolchain, cuda_feature_config, objects, common, pic = pic, rdc = rdc, dlto = dlto)
-    elif cuda_helper.is_enabled(cuda_feature_config, "supports_wrapper_device_link"):
+    if cuda_helper.is_enabled(common.cuda_feature_config, "supports_compiler_device_link"):
+        return _compiler_device_link(ctx, cuda_toolchain, cc_toolchain, objects, common, pic = pic, rdc = rdc, dlto = dlto)
+    elif cuda_helper.is_enabled(common.cuda_feature_config, "supports_wrapper_device_link"):
         return _wrapper_device_link(ctx, cuda_toolchain, cc_toolchain, objects, common, pic = pic, rdc = rdc, dlto = dlto)
     else:
         fail("toolchain must be configured to enable feature supports_compiler_device_link or supports_wrapper_device_link.")
@@ -46,7 +45,6 @@ def _compiler_device_link(
         ctx,
         cuda_toolchain,
         cc_toolchain,
-        cuda_feature_config,
         objects,
         common,
         pic = False,
@@ -70,7 +68,7 @@ def _compiler_device_link(
 
     var = cuda_helper.create_device_link_variables(
         cuda_toolchain,
-        cuda_feature_config,
+        common.cuda_feature_config,
         common.cuda_archs_info,
         common.sysroot,
         output_file = obj_file.path,
@@ -85,8 +83,8 @@ def _compiler_device_link(
         quote_include_paths = common.quote_includes,
         system_include_paths = common.system_includes,
     )
-    cmd = cuda_helper.get_command_line(cuda_feature_config, ACTION_NAMES.device_link, var)
-    env = cuda_helper.get_environment_variables(cuda_feature_config, ACTION_NAMES.device_link, var)
+    cmd = cuda_helper.get_command_line(common.cuda_feature_config, ACTION_NAMES.device_link, var)
+    env = cuda_helper.get_environment_variables(common.cuda_feature_config, ACTION_NAMES.device_link, var)
     args = actions.args()
     args.add_all(cmd)
     args.add_all(objects)
@@ -208,6 +206,7 @@ def _wrapper_device_link(
         # this is useless
         cuda_archs_info = common.cuda_archs_info,
         cc_feature_config = common.cc_feature_config,
+        cuda_feature_config = common.cuda_feature_config,
         headers = [fatbin_h, register_h],
         transitive_headers = [common.headers],
         defines = [

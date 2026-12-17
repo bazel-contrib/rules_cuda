@@ -38,7 +38,6 @@ def compile(
     host_compiler = cc_common.get_tool_for_action(feature_configuration = common.cc_feature_config, action_name = CC_ACTION_NAMES.cpp_compile)
     cuda_compiler = cuda_toolchain.compiler_executable
 
-    cuda_feature_config = cuda_helper.configure_features(ctx, cuda_toolchain, requested_features = [ACTION_NAMES.cuda_compile])
     artifact_category_name = cuda_helper.get_artifact_category_from_action(ACTION_NAMES.cuda_compile, pic, rdc)
 
     basename_counter = {}
@@ -68,7 +67,7 @@ def compile(
 
         var = cuda_helper.create_compile_variables(
             cuda_toolchain,
-            cuda_feature_config,
+            common.cuda_feature_config,
             common.cuda_archs_info,
             common.sysroot,
             source_file = src.path,
@@ -90,8 +89,8 @@ def compile(
             use_pic = pic,
             use_rdc = rdc,
         )
-        cmd = cuda_helper.get_command_line(cuda_feature_config, ACTION_NAMES.cuda_compile, var)
-        env = cuda_helper.get_environment_variables(cuda_feature_config, ACTION_NAMES.cuda_compile, var)
+        cmd = cuda_helper.get_command_line(common.cuda_feature_config, ACTION_NAMES.cuda_compile, var)
+        env = cuda_helper.get_environment_variables(common.cuda_feature_config, ACTION_NAMES.cuda_compile, var)
 
         args = actions.args()
         args.add_all(cmd)

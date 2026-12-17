@@ -184,6 +184,7 @@ def _get_cuda_archs_info(ctx):
 def _create_common_info(
         cuda_archs_info = None,
         cc_feature_config = None,
+        cuda_feature_config = None,
         sysroot = None,
         includes = [],
         quote_includes = [],
@@ -211,6 +212,7 @@ def _create_common_info(
     Args:
         cuda_archs_info: `CudaArchsInfo`.
         cc_feature_config: The C++ `FeatureConfiguration` configured for this target.
+        cuda_feature_config: The CUDA `FeatureConfiguration` configured for this target.
         sysroot: The `sysroot`.
         includes: include paths. Can be used with `#include <...>` and `#include "..."`.
         quote_includes: include paths. Can be used with `#include "..."`.
@@ -236,6 +238,7 @@ def _create_common_info(
     return struct(
         cuda_archs_info = cuda_archs_info,
         cc_feature_config = cc_feature_config,
+        cuda_feature_config = cuda_feature_config,
         sysroot = sysroot,
         includes = includes,
         quote_includes = quote_includes,
@@ -389,6 +392,11 @@ def _create_common(ctx):
             unsupported_features = ctx.disabled_features,
         )
 
+    cuda_toolchain = find_cuda_toolchain(ctx)
+    cuda_feature_config = None
+    if cuda_toolchain != None and hasattr(cuda_toolchain, "selectables_info"):
+        cuda_feature_config = _configure_features(ctx, cuda_toolchain)
+
     toolchain_host_compile_flags = _get_cc_host_compile_flags(ctx, cc_toolchain, cc_feature_config)
     for dep in attr.deps:
         if CudaInfo in dep:
@@ -402,6 +410,7 @@ def _create_common(ctx):
     return _create_common_info(
         cuda_archs_info = _get_cuda_archs_info(ctx),
         cc_feature_config = cc_feature_config,
+        cuda_feature_config = cuda_feature_config,
         sysroot = _get_cc_sysroot(ctx),
         includes = includes,
         quote_includes = quote_includes,
@@ -657,6 +666,11 @@ def _get_all_unsupported_features(ctx, cuda_toolchain, unsupported_features):
         all_unsupported.extend(unsupported_features)
     return unique(all_unsupported)
 
+_DEFAULT_ACTION_CONFIGS = [
+    ACTION_NAMES.cuda_compile,
+    ACTION_NAMES.device_link,
+]
+
 def _get_all_requested_features(ctx, cuda_toolchain, requested_features):
     all_features = []
     compilation_mode = ctx.var.get("COMPILATION_MODE", None)
@@ -667,7 +681,9 @@ def _get_all_requested_features(ctx, cuda_toolchain, requested_features):
 
     all_features.extend(ctx.features)
     all_features.extend([f for f in ctx.attr.features if not f.startswith("-")])
-    all_features.extend(requested_features)
+    all_features.extend(_DEFAULT_ACTION_CONFIGS)
+    if requested_features != None:
+        all_features.extend(requested_features)
     all_features = unique(all_features)
 
     # https://github.com/bazelbuild/bazel/blob/41feb616ae/src/main/java/com/google/devtools/build/lib/rules/cpp/CcCommon.java#L953-L967
