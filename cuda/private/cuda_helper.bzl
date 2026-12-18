@@ -300,7 +300,6 @@ def _detect_cc_coverage_format(cc_toolchain, cc_feature_config):
         user_compile_flags = [],
         source_file = "__rules_cuda_host_compile_source__",
         output_file = "__rules_cuda_host_compile_output__",
-        variables_extension = {"gcov_gcno_file": "__rules_cuda_host_compile_gcno__"},
     )
     cmd = cc_common.get_memory_inefficient_command_line(
         feature_configuration = cc_feature_config,

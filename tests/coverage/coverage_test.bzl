@@ -3,6 +3,7 @@
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 
+# Bazel 7.x legacy: WORKSPACE vs Bzlmod label formatting.
 def _rules_cuda_target(target):
     is_bzlmod_enabled = str(Label("//:invalid")).startswith("@@")
     label_str = "@//" + target
@@ -42,11 +43,12 @@ _COVERAGE_DEP_ONLY = {
     "//command_line_option:instrumentation_filter": "^//tests/coverage:header_dep$",
 }
 
-_COVERAGE_LEGACY_GCOV = dict(_COVERAGE, **{
+_COVERAGE_GCC_MAP_FORMAT = dict(_COVERAGE, **{
     "//command_line_option:platforms": _rules_cuda_target("tests/flag/testonly_toolchains:no-sysroot-test-platform"),
 })
 
-_COVERAGE_LLVM_COVMAP = dict(_COVERAGE_LEGACY_GCOV, **{
+# Bazel 7.x legacy: Bazel 7 forbids transitioning on --experimental_use_llvm_covmap in analysistest.
+_COVERAGE_LLVM_COVMAP = dict(_COVERAGE_GCC_MAP_FORMAT, **{
     "//command_line_option:features": [
         "llvm_coverage_map_format",
         "-gcc_coverage_map_format",
@@ -283,7 +285,7 @@ coverage_dep_only_test = analysistest.make(
     config_settings = _COVERAGE_DEP_ONLY,
 )
 
-def _coverage_legacy_gcov_test_impl(ctx):
+def _coverage_gcc_map_format_test_impl(ctx):
     env = analysistest.begin(ctx)
     actions = _compile_actions(env)
     asserts.true(env, len(actions) > 0, "no CudaCompile actions")
@@ -298,9 +300,9 @@ def _coverage_legacy_gcov_test_impl(ctx):
     )
     return analysistest.end(env)
 
-coverage_legacy_gcov_test = analysistest.make(
-    _coverage_legacy_gcov_test_impl,
-    config_settings = _COVERAGE_LEGACY_GCOV,
+coverage_gcc_map_format_test = analysistest.make(
+    _coverage_gcc_map_format_test_impl,
+    config_settings = _COVERAGE_GCC_MAP_FORMAT,
 )
 
 def _coverage_llvm_covmap_test_impl(ctx):

@@ -6,7 +6,7 @@ load(
     "coverage_disabled_test",
     "coverage_feature_disabled_test",
     "coverage_force_pic_test",
-    "coverage_legacy_gcov_test",
+    "coverage_gcc_map_format_test",
     "coverage_library_clang_test",
     "coverage_library_nvcc_test",
     "coverage_library_with_objects_test",
@@ -183,8 +183,8 @@ coverage_dep_only_test(
     target_under_test = ":lib_with_header_dep",
 )
 
-coverage_legacy_gcov_test(
-    name = "coverage_legacy_gcov_test",
+coverage_gcc_map_format_test(
+    name = "coverage_gcc_map_format_test",
     target_compatible_with = [
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
