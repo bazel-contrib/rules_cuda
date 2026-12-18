@@ -1,3 +1,4 @@
+load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_tools//tools/build_defs/cc:action_names.bzl", CC_ACTION_NAMES = "ACTION_NAMES")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("//cuda/private:action_names.bzl", "ACTION_NAMES")
@@ -12,6 +13,7 @@ def compile(
         common,
         pic = False,
         rdc = False,
+        gcno_files = None,
         _prefix = "_objs"):
     """Perform CUDA compilation, return compiled object files.
 
@@ -29,10 +31,13 @@ def compile(
         common: A cuda common object. Can be obtained with `cuda_helper.create_common(ctx)`
         pic: Whether the `srcs` are compiled for position independent code.
         rdc: Whether the `srcs` are compiled for relocatable device code.
+        gcno_files: Optional list. When the `gcc_coverage_map_format` feature is enabled on
+            `common.cuda_feature_config`, each compile declares its explicit
+            `<object_stem>.gcno` output next to the object file and appends it here.
         _prefix: DON'T USE IT! Prefix of the output dir. Exposed for device link to redirect the output.
 
     Returns:
-        An compiled object `File`.
+        A list of compiled object `File`s.
     """
     actions = ctx.actions
     host_compiler = cc_common.get_tool_for_action(feature_configuration = common.cc_feature_config, action_name = CC_ACTION_NAMES.cpp_compile)
@@ -51,6 +56,11 @@ def compile(
         basename_counter[basename] += 1
         src_and_indexed_basenames.append((src, basename, basename_index))
 
+    emit_gcno = (
+        gcno_files != None and
+        cuda_helper.is_enabled(common.cuda_feature_config, "gcc_coverage_map_format")
+    )
+
     ret = []
     for src, basename, basename_index in src_and_indexed_basenames:
         filename = None
@@ -64,6 +74,18 @@ def compile(
             filename = "{}/{}".format(basename_index, filename)
         obj_file = actions.declare_file("{}/{}/{}".format(_prefix, ctx.attr.name, filename))
         ret.append(obj_file)
+
+        outputs = [obj_file]
+        gcno_file = None
+        if emit_gcno:
+            # Both GCC and Clang (whether invoked directly or as nvcc's host compiler via -o <obj_file>)
+            # write the gcov notes file next to the output object file with its extension replaced by .gcno.
+            gcno_file = actions.declare_file(
+                paths.replace_extension(obj_file.basename, ".gcno"),
+                sibling = obj_file,
+            )
+            outputs.append(gcno_file)
+            gcno_files.append(gcno_file)
 
         var = cuda_helper.create_compile_variables(
             cuda_toolchain,
@@ -86,6 +108,7 @@ def compile(
             cpp_copts = common.cpp_copts,
             cpp_cxxopts = common.cpp_cxxopts,
             cpp_linkopts = common.cpp_linkopts,
+            gcov_gcno_file = gcno_file.path if gcno_file else None,
             use_pic = pic,
             use_rdc = rdc,
         )
@@ -98,7 +121,7 @@ def compile(
         actions.run(
             executable = cuda_compiler,
             arguments = [args],
-            outputs = [obj_file],
+            outputs = outputs,
             inputs = depset([src], transitive = [common.headers, cc_toolchain.all_files, cuda_toolchain.all_files]),
             env = env,
             mnemonic = "CudaCompile",

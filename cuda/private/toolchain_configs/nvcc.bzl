@@ -9,6 +9,7 @@ load(
     "env_entry",
     "env_set",
     "feature",
+    "feature_set",
     "flag_group",
     "flag_set",
 )
@@ -478,6 +479,58 @@ def _impl(ctx):
         provides = ["compilation_mode"],
     )
 
+    coverage_feature = feature(
+        name = "coverage",
+        env_sets = [
+            env_set(
+                actions = [ACTION_NAMES.cuda_compile],
+                # Match Bazel's CppCompileAction: set PWD=/proc/self/cwd on Unix so gcc/clang
+                # (including as nvcc's host compiler) embed /proc/self/cwd/... in .gcda paths
+                # (expected by collect_coverage.sh's GCOV_PREFIX_STRIP=3) and in __llvm_covmap
+                # source paths (stripped by collect_cc_coverage.sh's sed 's#/proc/self/cwd/##').
+                env_entries = [env_entry("PWD", "/proc/self/cwd")],
+            ),
+        ],
+    )
+
+    gcc_coverage_map_format_feature = feature(
+        name = "gcc_coverage_map_format",
+        provides = ["profile"],
+        requires = [feature_set(features = ["coverage"])],
+        flag_sets = [
+            flag_set(
+                actions = [ACTION_NAMES.cuda_compile],
+                flag_groups = [
+                    flag_group(
+                        expand_if_available = "gcov_gcno_file",
+                        flags = ["-Xcompiler", "--coverage"],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    llvm_coverage_map_format_feature = feature(
+        name = "llvm_coverage_map_format",
+        provides = ["profile"],
+        requires = [feature_set(features = ["coverage"])],
+        flag_sets = [
+            flag_set(
+                actions = [ACTION_NAMES.cuda_compile],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-Xcompiler",
+                            "-fprofile-instr-generate",
+                            "-Xcompiler",
+                            "-fcoverage-mapping",
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
     sysroot_feature = feature(
         name = "sysroot",
         enabled = True,
@@ -625,6 +678,9 @@ def _impl(ctx):
         dbg_feature,
         opt_feature,
         fastbuild_feature,
+        coverage_feature,
+        gcc_coverage_map_format_feature,
+        llvm_coverage_map_format_feature,
         defines_feature,
         host_defines_feature,
         compile_flags_feature,
