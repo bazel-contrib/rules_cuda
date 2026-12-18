@@ -1,3 +1,20 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load(":repositories_test.bzl", "component_is_reproducible_test")
 
 component_is_reproducible_test(name = "component_is_reproducible_test")
+
+# Bazel keys each cuda_component repo in the repository contents cache by every
+# .bzl file that component.bzl loads, so a load from another repository, such as
+# rules_cc or bazel_features, would re-fetch every component whenever that
+# repository or Bazel changes. Extracting the docs of component.bzl with only
+# rules_cuda's own .bzl files fails once it loads a file from another repository.
+starlark_doc_extract(
+    name = "component_doc",
+    src = "//cuda/private:component.bzl",
+    deps = ["//cuda/private:own_bzl_srcs"],
+)
+
+build_test(
+    name = "component_closure_test",
+    targets = [":component_doc"],
+)

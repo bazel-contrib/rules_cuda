@@ -1,9 +1,10 @@
 """Entry point for extensions used by bzlmod."""
 
 load("//cuda:platform_alias_extension.bzl", "platform_alias_repo", "version_alias_repo")
+load("//cuda/private:component.bzl", "cuda_component")
 load("//cuda/private:platforms.bzl", "SUPPORTED_PLATFORMS")
 load("//cuda/private:redist_json_helper.bzl", "redist_json_helper")
-load("//cuda/private:repositories.bzl", "cuda_component", "cuda_toolkit")
+load("//cuda/private:repositories.bzl", "cuda_toolkit")
 
 cuda_component_tag = tag_class(attrs = {
     "name": attr.string(mandatory = True, doc = "Repo name for the deliverable cuda_component"),

@@ -1,5 +1,5 @@
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load("//cuda/private:repositories.bzl", "component_is_reproducible")
+load("//cuda/private:component.bzl", "component_is_reproducible")
 
 def _attr(**kwargs):
     attrs = {"integrity": "", "sha256": "", "toolkit_version": "", "version": ""}
