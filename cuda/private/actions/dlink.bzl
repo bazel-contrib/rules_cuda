@@ -74,7 +74,7 @@ def _compiler_device_link(
         output_file = obj_file.path,
         host_compiler = host_compiler,
         host_compile_flags = common.host_compile_flags,
-        toolchain_host_compile_flags = common.dlink_toolchain_host_compile_flags,
+        toolchain_host_compile_flags = common.toolchain_host_compile_flags,
         user_link_flags = common.link_flags,
         cpp_copts = common.cpp_copts,
         cpp_cxxopts = common.cpp_cxxopts,
@@ -198,6 +198,14 @@ def _wrapper_device_link(
         },
     )
 
+    dlink_cuda_feature_config = common.cuda_feature_config
+    if cuda_helper.is_enabled(dlink_cuda_feature_config, "coverage"):
+        dlink_cuda_feature_config = cuda_helper.configure_features(
+            ctx,
+            cuda_toolchain,
+            unsupported_features = ["coverage"],
+        )
+
     # cc_common.compile will cause file conflict for pic and non-pic objects,
     # and it accepts only one set of src files. But pic fatbin_c and non-pic
     # fatbin_c have different compilation trajectories. This makes me feel bad.
@@ -206,7 +214,7 @@ def _wrapper_device_link(
         # this is useless
         cuda_archs_info = common.cuda_archs_info,
         cc_feature_config = common.cc_feature_config,
-        cuda_feature_config = common.cuda_feature_config,
+        cuda_feature_config = dlink_cuda_feature_config,
         headers = [fatbin_h, register_h],
         transitive_headers = [common.headers],
         defines = [
@@ -222,7 +230,7 @@ def _wrapper_device_link(
         # suppress cuda mode as c++ mode
         compile_flags = ["-x", "c++"],
         host_compile_flags = common.host_compile_flags,
-        toolchain_host_compile_flags = common.dlink_toolchain_host_compile_flags,
+        toolchain_host_compile_flags = common.toolchain_host_compile_flags,
     )
     ret = compile(ctx, cuda_toolchain, cc_toolchain, srcs = [fatbin_c], common = compile_common, pic = pic, rdc = rdc, _prefix = "_objs/_dlink")
     return ret[0]

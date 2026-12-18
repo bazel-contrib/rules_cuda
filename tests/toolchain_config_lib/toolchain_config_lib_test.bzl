@@ -1007,11 +1007,18 @@ def _feature_configuration_env_test_impl(ctx):
                 env_entries = [env_entry(key = "doNotInclude", value = "doNotIncludePlease")],
             )],
         ),
+        feature(
+            name = "h",
+            env_sets = [env_set(
+                actions = ["c++-compile"],
+                env_entries = [env_entry(key = "disabledFeatureEnv", value = "shouldNotAppear")],
+            )],
+        ),
         feature(name = "d"),
         feature(name = "e"),
         feature(name = "f"),
         feature(name = "g"),
-    ], ["a", "b", "d", "f"])
+    ], ["a", "b", "d", "f", "h"], unsupported = ["h"])
     environ = config_helper.get_environment_variables(config_info, "c++-compile", struct())
     ref_environ = {"foo": "bar", "cat": "meow", "dog": "woof", "withFeature": "value1", "withoutNotFeature": "value4"}
     asserts.equals(env, ref_environ, environ, "testEnvVars")

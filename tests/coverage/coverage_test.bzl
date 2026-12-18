@@ -53,6 +53,18 @@ _COVERAGE_LLVM_COVMAP = dict(_COVERAGE_LEGACY_GCOV, **{
     ],
 })
 
+_COVERAGE_LLVM_COVMAP_EXPLICIT = dict(_COVERAGE, **{
+    "//command_line_option:features": ["llvm_coverage_map_format"],
+})
+
+_COVERAGE_LLVM_COVMAP_CLANG = dict(_COVERAGE_CLANG, **{
+    "//command_line_option:features": ["llvm_coverage_map_format"],
+})
+
+_COVERAGE_FEATURE_DISABLED = dict(_COVERAGE, **{
+    "//command_line_option:features": ["-coverage"],
+})
+
 def _compile_actions(env):
     return [a for a in analysistest.target_actions(env) if a.mnemonic == "CudaCompile"]
 
@@ -122,10 +134,12 @@ def _coverage_library_test_impl(ctx):
 
     gcno_paths = []
     for action in source_compiles:
+        asserts.true(env, "--coverage" in action.argv, "--coverage missing from {}".format(action.argv))
         _assert_explicit_gcno(env, action)
         gcno_paths.extend([f.path for f in _gcno_outputs(action)])
 
     for action in wrapper_dlink_compiles + _dlink_actions(env):
+        asserts.equals(env, None, action.env.get("PWD"))
         _assert_no_gcno(env, action)
         _assert_no_coverage_flags(env, action)
 
@@ -217,24 +231,37 @@ def _coverage_off_test_impl(ctx):
     actions = _compile_actions(env)
     asserts.true(env, len(actions) > 0, "no CudaCompile actions")
     for action in actions:
+        asserts.equals(env, None, action.env.get("PWD"))
         _assert_no_gcno(env, action)
         _assert_no_coverage_flags(env, action)
     _assert_instrumented_info(
         env,
         analysistest.target_under_test(env),
-        expected_sources = [],
+        expected_sources = ctx.attr.expected_sources,
         expected_metadata_paths = [],
     )
     return analysistest.end(env)
 
+_COVERAGE_OFF_ATTRS = {
+    "expected_sources": attr.string_list(),
+}
+
 coverage_disabled_test = analysistest.make(
     _coverage_off_test_impl,
     config_settings = _COVERAGE_DISABLED,
+    attrs = _COVERAGE_OFF_ATTRS,
 )
 
 coverage_unmatched_filter_test = analysistest.make(
     _coverage_off_test_impl,
     config_settings = _COVERAGE_UNMATCHED,
+    attrs = _COVERAGE_OFF_ATTRS,
+)
+
+coverage_feature_disabled_test = analysistest.make(
+    _coverage_off_test_impl,
+    config_settings = _COVERAGE_FEATURE_DISABLED,
+    attrs = _COVERAGE_OFF_ATTRS,
 )
 
 def _coverage_dep_only_test_impl(ctx):
@@ -261,8 +288,7 @@ def _coverage_legacy_gcov_test_impl(ctx):
     actions = _compile_actions(env)
     asserts.true(env, len(actions) > 0, "no CudaCompile actions")
     for action in actions:
-        asserts.true(env, "-fprofile-arcs" in action.argv, "-fprofile-arcs missing from {}".format(action.argv))
-        asserts.true(env, "-ftest-coverage" in action.argv, "-ftest-coverage missing from {}".format(action.argv))
+        asserts.true(env, "--coverage" in action.argv, "--coverage missing from {}".format(action.argv))
         _assert_explicit_gcno(env, action)
     _assert_instrumented_info(
         env,
@@ -280,12 +306,19 @@ coverage_legacy_gcov_test = analysistest.make(
 def _coverage_llvm_covmap_test_impl(ctx):
     env = analysistest.begin(ctx)
     actions = _compile_actions(env)
-    asserts.true(env, len(actions) > 0, "no CudaCompile actions")
-    for action in actions:
+    source_compiles = [a for a in actions if not _is_wrapper_dlink_compile(a)]
+    wrapper_dlink_compiles = [a for a in actions if _is_wrapper_dlink_compile(a)]
+    asserts.true(env, len(source_compiles) > 0, "no source CudaCompile actions")
+    for action in source_compiles:
         asserts.true(env, "-fprofile-instr-generate" in action.argv, "-fprofile-instr-generate missing from {}".format(action.argv))
         asserts.true(env, "-fcoverage-mapping" in action.argv, "-fcoverage-mapping missing from {}".format(action.argv))
+        asserts.false(env, "--coverage" in action.argv, "unexpected --coverage in {}".format(action.argv))
         asserts.equals(env, "/proc/self/cwd", action.env.get("PWD"))
         _assert_no_gcno(env, action)
+    for action in wrapper_dlink_compiles + _dlink_actions(env):
+        asserts.equals(env, None, action.env.get("PWD"))
+        _assert_no_gcno(env, action)
+        _assert_no_coverage_flags(env, action)
     _assert_instrumented_info(
         env,
         analysistest.target_under_test(env),
@@ -297,6 +330,16 @@ def _coverage_llvm_covmap_test_impl(ctx):
 coverage_llvm_covmap_test = analysistest.make(
     _coverage_llvm_covmap_test_impl,
     config_settings = _COVERAGE_LLVM_COVMAP,
+)
+
+coverage_llvm_covmap_explicit_test = analysistest.make(
+    _coverage_llvm_covmap_test_impl,
+    config_settings = _COVERAGE_LLVM_COVMAP_EXPLICIT,
+)
+
+coverage_llvm_covmap_clang_test = analysistest.make(
+    _coverage_llvm_covmap_test_impl,
+    config_settings = _COVERAGE_LLVM_COVMAP_CLANG,
 )
 
 def _coverage_windows_msvc_test_impl(ctx):
