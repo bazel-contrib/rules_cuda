@@ -1,0 +1,52 @@
+load("//tools/cuda_tool:launcher.bzl", "cuda_tool_launcher")
+load(":tests.bzl", "launcher_test")
+
+cuda_tool_launcher(
+    name = "fake_launcher",
+    component = "fake",
+    data = ["support.txt"],
+    default_args = [
+        "--default",
+        "value with spaces",
+        "it's quoted",
+        "$literal",
+    ],
+    path_tools = ["helper.sh"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "fake_tool.sh",
+    tool_name = "fake",
+)
+
+cuda_tool_launcher(
+    name = "fake_launcher_without_defaults",
+    component = "fake",
+    data = ["support.txt"],
+    path_tools = ["helper.sh"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "fake_tool.sh",
+    tool_name = "fake",
+)
+
+cuda_tool_launcher(
+    name = "fake_sudo_launcher",
+    component = "fake",
+    data = ["support.txt"],
+    default_args = [
+        "--target-processes",
+        "all",
+    ],
+    path_tools = ["helper.sh"],
+    sudo = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "fake_tool.sh",
+    tool_name = "fake",
+)
+
+launcher_test(
+    name = "launcher_test",
+    size = "small",
+    launcher = ":fake_launcher",
+    launcher_without_defaults = ":fake_launcher_without_defaults",
+    sudo_launcher = ":fake_sudo_launcher",
+    target_compatible_with = ["@platforms//os:linux"],
+)

@@ -1,0 +1,37 @@
+module(name = "profiling_tools")
+
+bazel_dep(name = "rules_cuda")
+local_path_override(
+    module_name = "rules_cuda",
+    path = "../../..",
+)
+
+cuda = use_extension("@rules_cuda//cuda:extensions.bzl", "toolchain")
+cuda.redist_json(
+    name = "cuda_13_2",
+    components = [
+        "nvcc",
+        "nvvm",
+        "crt",
+        "cccl",
+        "cudart",
+        "culibos",
+        "nsight_systems",
+        "nsight_compute",
+        "cuobjdump",
+        "nvdisasm",
+        "sanitizer",
+    ],
+    platforms = [
+        "linux-x86_64",
+        "linux-sbsa",
+    ],
+    version = "13.2.0",
+)
+cuda.toolkit(name = "cuda")
+use_repo(cuda, "cuda")
+
+register_toolchains("@cuda//toolchain/...")
+
+bazel_dep(name = "rules_cc", version = "0.2.14")
+bazel_dep(name = "platforms", version = "0.0.11")

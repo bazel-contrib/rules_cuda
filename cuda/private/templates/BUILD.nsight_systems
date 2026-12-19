@@ -1,0 +1,38 @@
+# Select the executable in its actual runtime directory. `bin/nsys` depends on
+# symlink resolution, which remote input staging may replace with file contents.
+filegroup(
+    name = "nsys_bin",
+    srcs = glob(
+        ["%{component_name}/target-linux-*/nsys"],
+        allow_empty = True,
+    ) or glob(
+        ["%{component_name}/nsight-systems*/target-linux-*/nsys"],
+        allow_empty = True,
+    ),
+)
+
+# Keep collection, import/export and stats support, excluding GUI-only payloads.
+# Host libraries are still needed to import traces and export SQLite databases.
+filegroup(
+    name = "nsys_files",
+    srcs = glob(
+        [
+            "%{component_name}/target-linux-*/**",
+            "%{component_name}/host-linux-*/**",
+            "%{component_name}/nsight-systems*/target-linux-*/**",
+            "%{component_name}/nsight-systems*/host-linux-*/**",
+        ],
+        allow_empty = True,
+        exclude = [
+            "%{component_name}/**/.packages/**",
+            "%{component_name}/**/documentation/**",
+            "%{component_name}/**/host-linux-*/Mesa/**",
+            "%{component_name}/**/host-linux-*/Plugins/**",
+            "%{component_name}/**/host-linux-*/resources/**",
+            "%{component_name}/**/host-linux-*/translations/**",
+            "%{component_name}/**/host-linux-*/nsys-ui*",
+            "%{component_name}/**/host-linux-*/libQt6WebEngine*",
+            "%{component_name}/**/host-linux-*/libexec/QtWebEngineProcess",
+        ],
+    ),
+)

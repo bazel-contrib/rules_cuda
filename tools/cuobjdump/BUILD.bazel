@@ -1,0 +1,12 @@
+load("//tools/cuda_tool:launcher.bzl", "cuda_tool_launcher")
+
+cuda_tool_launcher(
+    name = "cuobjdump",
+    component = "cuobjdump",
+    path_tools = ["@cuda//:nvdisasm_bin"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "@cuda//:cuobjdump_bin",
+    tool_name = "cuobjdump",
+    visibility = ["//visibility:public"],
+)

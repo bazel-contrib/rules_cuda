@@ -1,5 +1,5 @@
 load("//cuda/private:redist_json_helper.bzl", "redist_json_helper")
-load("//cuda/private:templates/registry.bzl", "REGISTRY")
+load("//cuda/private:templates/registry.bzl", "OPTIONAL_TOOL_COMPONENTS", "REGISTRY")
 
 def _to_forward_slash(s):
     return s.replace("\\", "/")
@@ -40,7 +40,9 @@ def _expand_dctk_cuda(repository_ctx, components):
     license_srcs_line = [comp + "_license" for comp in valid_components]
     license_srcs_line = "srcs = " + repr(license_srcs_line)
 
-    headers_deps_line = [comp + "_headers" for comp in valid_components]
+    # These tools have no compiler headers. Referencing their empty headers targets
+    # would still fetch the complete profiler archives during a normal build.
+    headers_deps_line = [comp + "_headers" for comp in valid_components if comp not in OPTIONAL_TOOL_COMPONENTS]
     headers_deps_line = "deps = " + repr(headers_deps_line)
 
     substitutions = {

@@ -1,0 +1,48 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_cuda//cuda:defs.bzl", "cuda_library")
+load(":gpu_test.bzl", "gpu_test")
+
+cuda_library(
+    name = "kernel",
+    srcs = ["kernel.cu"],
+    hdrs = ["kernel.h"],
+)
+
+cc_binary(
+    name = "probe",
+    srcs = ["main.cc"],
+    deps = [":kernel"],
+)
+
+# Keep compilation on the compiler execution platform. Only the test action needs
+# the GPU device platform; cc_test would constrain its compilation actions too.
+[
+    gpu_test(
+        name = "probe_" + cpu + "_test",
+        binary = ":probe",
+        exec_compatible_with = [
+            "@platforms//cpu:" + cpu,
+            "@platforms//os:linux",
+        ],
+        tags = [
+            "manual",
+            "requires-gpu",
+        ],
+        target_compatible_with = [
+            "@platforms//cpu:" + cpu,
+            "@platforms//os:linux",
+        ],
+    )
+    for cpu in [
+        "x86_64",
+        "aarch64",
+    ]
+]
+
+platform(
+    name = "linux_arm64_test",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)

@@ -1,0 +1,11 @@
+load("//tools/cuda_tool:launcher.bzl", "cuda_tool_launcher")
+
+cuda_tool_launcher(
+    name = "nvdisasm",
+    component = "nvdisasm",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:linux"],
+    tool = "@cuda//:nvdisasm_bin",
+    tool_name = "nvdisasm",
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,29 @@
+# `ncu` is a launcher script beside its architecture-specific `target/` directory. The
+# toolkit's `bin/ncu` symlink points at the same script. The GUI under `host/` and the
+# documentation are not needed for command-line profiling.
+filegroup(
+    name = "ncu_bin",
+    srcs = glob(
+        ["%{component_name}/ncu"],
+        allow_empty = True,
+    ) or glob(
+        ["%{component_name}/bin/ncu"],
+        allow_empty = True,
+    ),
+)
+
+filegroup(
+    name = "ncu_files",
+    srcs = glob(
+        [
+            "%{component_name}/target/**",
+            "%{component_name}/sections/**",
+            "%{component_name}/extras/**",
+            "%{component_name}/nsight-compute*/target/**",
+            "%{component_name}/nsight-compute*/sections/**",
+            "%{component_name}/nsight-compute*/extras/**",
+            "%{component_name}/nsight-compute*/ncu",
+        ],
+        allow_empty = True,
+    ),
+)

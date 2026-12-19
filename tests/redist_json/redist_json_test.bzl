@@ -30,6 +30,20 @@ def _collect_specs_test_impl(ctx):
         specs = redist_json_helper.collect_specs(ctx, struct(components = components), "linux-x86_64", redist, _URL)
         asserts.equals(env, ["sanitizer"], [s["component_name"] for s in specs])
 
+    # Adding optional tools must not change the default compiler component set.
+    redist = {
+        "cuda_nvcc": _entry("CUDA NVCC"),
+        "cuda_cuobjdump": _entry("CUDA cuobjdump"),
+        "cuda_nvdisasm": _entry("CUDA nvdisasm"),
+        "nsight_compute": _entry("Nsight Compute"),
+        "nsight_systems": _entry("Nsight Systems"),
+    }
+    specs = redist_json_helper.collect_specs(ctx, struct(components = []), "linux-x86_64", redist, _URL)
+    asserts.equals(env, ["nvcc"], sorted([s["component_name"] for s in specs]))
+    components = ["nsight_compute", "nsight_systems", "cuobjdump", "nvdisasm"]
+    specs = redist_json_helper.collect_specs(ctx, struct(components = components), "linux-x86_64", redist, _URL)
+    asserts.equals(env, sorted(components), sorted([s["component_name"] for s in specs]))
+
     return unittest.end(env)
 
 _collect_specs_test = unittest.make(_collect_specs_test_impl)
