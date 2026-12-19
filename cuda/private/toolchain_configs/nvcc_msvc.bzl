@@ -42,6 +42,7 @@ def _impl(ctx):
 
     path_separator = exec_path_separator(ctx)
     env_paths, env_includes, cicc_dir, libdevice_dir = collect_paths(ctx, path_separator)
+    env_entry_tmp = [env_entry(k, ctx.attr.msvc_env_tmp) for k in ["TEMP", "TMP"]] if ctx.attr.msvc_env_tmp else []
     env_entry_include = [env_entry("INCLUDE", path_separator.join(env_includes))] if env_includes else []
 
     env_sets_nvcc_profile = []
@@ -68,9 +69,7 @@ def _impl(ctx):
                 ],
                 env_entries = [
                     env_entry("PATH", path_separator.join(env_paths)),
-                    env_entry("TEMP", ctx.attr.msvc_env_tmp),
-                    env_entry("TMP", ctx.attr.msvc_env_tmp),
-                ] + env_entry_include,
+                ] + env_entry_tmp + env_entry_include,
             ),
         ] + env_sets_nvcc_profile,
     )
@@ -713,7 +712,7 @@ cuda_toolchain_config = rule(
         "toolchain_identifier": attr.string(values = ["nvcc"], mandatory = True),
         "nvcc_version_major": attr.int(doc = "The CUDA Toolkit major version, e.g, 11 for 11.6"),
         "nvcc_version_minor": attr.int(doc = "The CUDA Toolkit minor version, e.g, 6 for 11.6"),
-        "msvc_env_tmp": attr.string(doc = "The TEMP directory."),
+        "msvc_env_tmp": attr.string(doc = "The TEMP directory. If empty, Bazel's own TMP and TEMP apply."),
         "_cc_toolchain": attr.label(default = "@bazel_tools//tools/cpp:current_cc_toolchain"),  # legacy behaviour
     },
     provides = [CudaToolchainConfigInfo],
