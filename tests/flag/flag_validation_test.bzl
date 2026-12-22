@@ -181,8 +181,9 @@ def _relative_source_path_test_impl(ctx):
             continue
         source = argv[argv.index("-c") + 1]
         asserts.false(env, paths.is_absolute(source), "nvcc compiles an absolute path: " + source)
-        flags = [arg for arg in argv if arg.startswith("--orig_src_path_name=")]
-        asserts.equals(env, ["--orig_src_path_name=" + source], flags)
+        expected = '"--orig_src_path_name=' + source + '"'
+        flags = [arg for arg in argv if "--orig_src_path_name=" in arg]
+        asserts.equals(env, [expected], flags)
         if len(flags) == 1:
             asserts.equals(env, "-Xcudafe", argv[argv.index(flags[0]) - 1])
     return analysistest.end(env)
