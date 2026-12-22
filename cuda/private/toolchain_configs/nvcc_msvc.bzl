@@ -621,16 +621,25 @@ def _impl(ctx):
         ] if nvcc_version_ge(ctx, 12, 9) else [],
     )
 
-    # nvcc passes cudafe++ the source's absolute, symlink-resolved path as --orig_src_path_name, and cudafe++ hashes
-    # it into the names of anonymous namespaces and static device symbols, so the object depends on where the
-    # workspace is checked out. cudafe++ uses the last --orig_src_path_name it gets, so this replaces that path
-    # with the source's execroot-relative path.
+    # nvcc passes cudafe++ and cicc the source's absolute, symlink-resolved path as --orig_src_path_name, and
+    # cudafe++/cicc hash it into the names of anonymous namespaces and static device symbols (and cicc uses it
+    # for LLVM IR source_filename), so the object depends on where the workspace is checked out. nvcc appends
+    # -Xcudafe options after its own flags and cudafe++/cicc use the last --orig_src_path_name they receive, so
+    # this overrides it with the source's execroot-relative path.
+    #
+    # NOTE:
+    # - Requires CUDA >= 11.5 (11.5.0); CUDA <= 11.4 does not recognize --orig_src_path_name and will fail.
+    # - Both -Xcudafe and --orig_src_path_name are undocumented internal NVCC/cudafe++ flags with no stability
+    #   guarantee across future CUDA releases, which is why this feature is intentionally disabled by default
+    #   (opt-in) rather than enabled by default like nvcc_fixed_random_seed.
+    # - The path value is wrapped in double quotes so nvcc neither splits it at commas nor lets the subcommand
+    #   split paths containing spaces.
     nvcc_relative_source_path_feature = feature(
         name = "nvcc_relative_source_path",
         flag_sets = [
             flag_set(
                 actions = [ACTION_NAMES.cuda_compile],
-                flag_groups = [flag_group(flags = ["-Xcudafe", "--orig_src_path_name=%{source_file}"])],
+                flag_groups = [flag_group(flags = ["-Xcudafe", '--orig_src_path_name="%{source_file}"'])],
             ),
         ],
     )

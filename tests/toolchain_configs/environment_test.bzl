@@ -136,17 +136,18 @@ def _relative_source_path_test_impl(ctx):
         selectables = config.features,
         requested_features = requested + ["nvcc_relative_source_path"],
     )
-    value = struct(source_file = "pkg/kernel.cu")
     found = False
     for feature in config.features:
         if feature.name == "nvcc_relative_source_path":
             found = True
-            asserts.equals(
-                env,
-                ["-Xcudafe", "--orig_src_path_name=pkg/kernel.cu"],
-                eval_feature(feature, value, ACTION_NAMES.cuda_compile, features),
-            )
-            asserts.equals(env, [], eval_feature(feature, value, ACTION_NAMES.device_link, features))
+            for source_file in ["pkg/kernel.cu", "my dir/kernel.cu", "a,b/kernel.cu"]:
+                value = struct(source_file = source_file)
+                asserts.equals(
+                    env,
+                    ["-Xcudafe", '--orig_src_path_name="{}"'.format(source_file)],
+                    eval_feature(feature, value, ACTION_NAMES.cuda_compile, features),
+                )
+                asserts.equals(env, [], eval_feature(feature, value, ACTION_NAMES.device_link, features))
     asserts.true(env, found, "no nvcc_relative_source_path feature")
     return unittest.end(env)
 
