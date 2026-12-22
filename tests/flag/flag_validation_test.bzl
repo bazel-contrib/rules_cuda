@@ -1,3 +1,4 @@
+load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 
 def _num_actions_test_impl(ctx):
@@ -168,3 +169,26 @@ config_settings_platform_copt_sysroot_test = {"//command_line_option:copt": ["--
 cuda_library_platform_sysroot_flag_test = _create_cuda_library_flag_test(config_settings_platform_sysroot_test, config_settings_toolchain_resolution)
 cuda_library_platform_no_sysroot_flag_test = _create_cuda_library_flag_test(config_settings_platform_no_sysroot_test, config_settings_toolchain_resolution)
 cuda_library_platform_no_sysroot_but_copt_flag_test = _create_cuda_library_flag_test(config_settings_platform_no_sysroot_test, config_settings_platform_copt_sysroot_test)
+
+def _relative_source_path_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    compiles = [a for a in analysistest.target_actions(env) if a.mnemonic == "CudaCompile"]
+    asserts.true(env, len(compiles) > 0, "no CudaCompile action")
+    for action in compiles:
+        argv = action.argv
+        if "-c" not in argv:
+            asserts.true(env, False, "no -c in the command line: {}".format(argv))
+            continue
+        source = argv[argv.index("-c") + 1]
+        asserts.false(env, paths.is_absolute(source), "nvcc compiles an absolute path: " + source)
+        flags = [arg for arg in argv if arg.startswith("--orig_src_path_name=")]
+        asserts.equals(env, ["--orig_src_path_name=" + source], flags)
+        if len(flags) == 1:
+            asserts.equals(env, "-Xcudafe", argv[argv.index(flags[0]) - 1])
+    return analysistest.end(env)
+
+# The original source path given to cudafe++ must be the same relative path that nvcc compiles.
+cuda_library_relative_source_path_test = analysistest.make(
+    _relative_source_path_test_impl,
+    config_settings = {"//command_line_option:features": ["nvcc_relative_source_path"]},
+)
