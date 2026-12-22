@@ -632,14 +632,14 @@ def _impl(ctx):
     # - Both -Xcudafe and --orig_src_path_name are undocumented internal NVCC/cudafe++ flags with no stability
     #   guarantee across future CUDA releases, which is why this feature is intentionally disabled by default
     #   (opt-in) rather than enabled by default like nvcc_fixed_random_seed.
-    # - The argument is wrapped in double quotes so nvcc neither splits it at commas nor lets the subcommand
+    # - The path value is wrapped in double quotes so nvcc neither splits it at commas nor lets the subcommand
     #   split paths containing spaces.
     nvcc_relative_source_path_feature = feature(
         name = "nvcc_relative_source_path",
         flag_sets = [
             flag_set(
                 actions = [ACTION_NAMES.cuda_compile],
-                flag_groups = [flag_group(flags = ["-Xcudafe", '"--orig_src_path_name=%{source_file}"'])],
+                flag_groups = [flag_group(flags = ["-Xcudafe", '--orig_src_path_name="%{source_file}"'])],
             ),
         ],
     )

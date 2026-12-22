@@ -144,7 +144,7 @@ def _relative_source_path_test_impl(ctx):
                 value = struct(source_file = source_file)
                 asserts.equals(
                     env,
-                    ["-Xcudafe", '"--orig_src_path_name={}"'.format(source_file)],
+                    ["-Xcudafe", '--orig_src_path_name="{}"'.format(source_file)],
                     eval_feature(feature, value, ACTION_NAMES.cuda_compile, features),
                 )
                 asserts.equals(env, [], eval_feature(feature, value, ACTION_NAMES.device_link, features))
