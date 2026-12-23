@@ -4,7 +4,7 @@ load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//cuda/private:actions/compile.bzl", "compile")
 load("//cuda/private:actions/dlink.bzl", "device_link")
 load("//cuda/private:cuda_helper.bzl", "cuda_helper")
-load("//cuda/private:providers.bzl", "CudaInfo")
+load("//cuda/private:providers.bzl", "CudaCoverageInfo", "CudaInfo")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_HDRS", "ALLOW_CUDA_SRCS")
 load("//cuda/private:toolchain.bzl", "find_cuda_toolchain", "find_cuda_toolkit", "use_cuda_toolchain")
 
@@ -64,10 +64,15 @@ def _cuda_library_impl(ctx):
     dlink_rdc_pic_objects = depset(transitive = [dep[CudaInfo].dlink_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False)) if not use_rdc else depset([])
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False)) if not use_rdc else depset([])
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True)) if use_rdc else depset([])
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True)) if use_rdc else depset([])
+    empty_compile_outputs = struct(objects = [], gcno_files = [])
+    compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False) if not use_rdc else empty_compile_outputs
+    pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False) if not use_rdc else empty_compile_outputs
+    rdc_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True) if use_rdc else empty_compile_outputs
+    rdc_pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True) if use_rdc else empty_compile_outputs
+    objects = depset(compile_outputs.objects)
+    pic_objects = depset(pic_compile_outputs.objects)
+    rdc_objects = depset(rdc_compile_outputs.objects)
+    rdc_pic_objects = depset(rdc_pic_compile_outputs.objects)
 
     # if rdc is enabled for this `cuda_library`, then we need to do a pass of device link further.
     rdc_dlink_inputs = None
@@ -152,6 +157,25 @@ def _cuda_library_impl(ctx):
         cc_infos = [common.transitive_cc_info],
     )
 
+    coverage_deps = [dep[CudaCoverageInfo] for dep in attr.deps if CudaCoverageInfo in dep]
+    direct_gcno = []
+    transitive_gcno = []
+    if not use_rdc:
+        if lib != None:
+            direct_gcno.extend(compile_outputs.gcno_files)
+            transitive_gcno.extend([c.gcno_files for c in coverage_deps])
+        if pic_lib != None:
+            direct_gcno.extend(pic_compile_outputs.gcno_files)
+            transitive_gcno.extend([c.pic_gcno_files for c in coverage_deps])
+    else:
+        if lib != None:
+            direct_gcno.extend(rdc_compile_outputs.gcno_files)
+            transitive_gcno.extend([c.rdc_gcno_files for c in coverage_deps])
+        if pic_lib != None:
+            direct_gcno.extend(rdc_pic_compile_outputs.gcno_files)
+            transitive_gcno.extend([c.rdc_pic_gcno_files for c in coverage_deps])
+    metadata_files = depset(direct = direct_gcno, transitive = transitive_gcno).to_list()
+
     return [
         DefaultInfo(files = depset(default_libs)),
         OutputGroupInfo(
@@ -171,6 +195,12 @@ def _cuda_library_impl(ctx):
             # all objects from cuda_objects should be properly archived, thus, the transitivity of archive is cut off here.
             dlink_rdc_objects = rdc_dlink_inputs,
             dlink_rdc_pic_objects = rdc_pic_dlink_inputs,
+        ),
+        coverage_common.instrumented_files_info(
+            ctx,
+            source_attributes = ["srcs", "hdrs"],
+            dependency_attributes = ["deps"],
+            metadata_files = metadata_files,
         ),
     ]
 
@@ -208,5 +238,5 @@ cuda_library = rule(
     },
     fragments = ["cpp"],
     toolchains = use_cpp_toolchain() + use_cuda_toolchain(),
-    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo],
+    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo, InstrumentedFilesInfo],
 )

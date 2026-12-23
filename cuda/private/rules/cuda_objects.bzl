@@ -3,7 +3,7 @@ load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//cuda/private:actions/compile.bzl", "compile")
 load("//cuda/private:cuda_helper.bzl", "cuda_helper")
-load("//cuda/private:providers.bzl", "CudaInfo")
+load("//cuda/private:providers.bzl", "CudaCoverageInfo", "CudaInfo")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_HDRS", "ALLOW_CUDA_SRCS")
 load("//cuda/private:toolchain.bzl", "find_cuda_toolchain", "use_cuda_toolchain")
 
@@ -45,11 +45,21 @@ def _cuda_objects_impl(ctx):
                                                   [dep[CudaInfo].archive_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False))
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False))
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True))
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True))
+    compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False)
+    pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False)
+    rdc_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True)
+    rdc_pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True)
+    objects = depset(compile_outputs.objects)
+    pic_objects = depset(pic_compile_outputs.objects)
+    rdc_objects = depset(rdc_compile_outputs.objects)
+    rdc_pic_objects = depset(rdc_pic_compile_outputs.objects)
     use_pic = _use_pic_for_binaries(ctx, cc_toolchain, common.cc_feature_config)
+
+    coverage_deps = [dep[CudaCoverageInfo] for dep in attr.deps if CudaCoverageInfo in dep]
+    gcno_depset = depset(direct = compile_outputs.gcno_files, transitive = [c.gcno_files for c in coverage_deps])
+    pic_gcno_depset = depset(direct = pic_compile_outputs.gcno_files, transitive = [c.pic_gcno_files for c in coverage_deps])
+    rdc_gcno_depset = depset(direct = rdc_compile_outputs.gcno_files, transitive = [c.rdc_gcno_files for c in coverage_deps])
+    rdc_pic_gcno_depset = depset(direct = rdc_pic_compile_outputs.gcno_files, transitive = [c.rdc_pic_gcno_files for c in coverage_deps])
 
     compilation_ctx = cc_common.create_compilation_context(
         headers = common.headers,
@@ -95,6 +105,17 @@ def _cuda_objects_impl(ctx):
             archive_rdc_objects = archive_rdc_objects,
             archive_rdc_pic_objects = archive_rdc_pic_objects,
         ),
+        CudaCoverageInfo(
+            gcno_files = gcno_depset,
+            pic_gcno_files = pic_gcno_depset,
+            rdc_gcno_files = rdc_gcno_depset,
+            rdc_pic_gcno_files = rdc_pic_gcno_depset,
+        ),
+        coverage_common.instrumented_files_info(
+            ctx,
+            source_attributes = ["srcs", "hdrs"],
+            dependency_attributes = ["deps"],
+        ),
     ]
 
 cuda_objects = rule(
@@ -124,5 +145,5 @@ code and device link time optimization source files.""",
     },
     fragments = ["cpp"],
     toolchains = use_cpp_toolchain() + use_cuda_toolchain(),
-    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo],
+    provides = [DefaultInfo, OutputGroupInfo, CcInfo, CudaInfo, InstrumentedFilesInfo],
 )

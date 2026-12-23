@@ -198,6 +198,17 @@ def _wrapper_device_link(
         },
     )
 
+    # Device link only compiles NVIDIA's generated crt/link.stub fatbin-registration
+    # boilerplate (no user code), so disable coverage to avoid instrumenting the stub
+    # (matching _compiler_device_link, which uses ACTION_NAMES.device_link).
+    dlink_cuda_feature_config = common.cuda_feature_config
+    if cuda_helper.is_enabled(dlink_cuda_feature_config, "coverage"):
+        dlink_cuda_feature_config = cuda_helper.configure_features(
+            ctx,
+            cuda_toolchain,
+            unsupported_features = ["coverage"],
+        )
+
     # cc_common.compile will cause file conflict for pic and non-pic objects,
     # and it accepts only one set of src files. But pic fatbin_c and non-pic
     # fatbin_c have different compilation trajectories. This makes me feel bad.
@@ -206,7 +217,7 @@ def _wrapper_device_link(
         # this is useless
         cuda_archs_info = common.cuda_archs_info,
         cc_feature_config = common.cc_feature_config,
-        cuda_feature_config = common.cuda_feature_config,
+        cuda_feature_config = dlink_cuda_feature_config,
         headers = [fatbin_h, register_h],
         transitive_headers = [common.headers],
         defines = [
@@ -225,4 +236,4 @@ def _wrapper_device_link(
         toolchain_host_compile_flags = common.toolchain_host_compile_flags,
     )
     ret = compile(ctx, cuda_toolchain, cc_toolchain, srcs = [fatbin_c], common = compile_common, pic = pic, rdc = rdc, _prefix = "_objs/_dlink")
-    return ret[0]
+    return ret.objects[0]
