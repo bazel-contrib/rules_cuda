@@ -64,14 +64,15 @@ def _cuda_library_impl(ctx):
     dlink_rdc_pic_objects = depset(transitive = [dep[CudaInfo].dlink_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    objects_gcno = []
-    pic_objects_gcno = []
-    rdc_objects_gcno = []
-    rdc_pic_objects_gcno = []
-    objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False, gcno_files = objects_gcno)) if not use_rdc else depset([])
-    pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False, gcno_files = pic_objects_gcno)) if not use_rdc else depset([])
-    rdc_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True, gcno_files = rdc_objects_gcno)) if use_rdc else depset([])
-    rdc_pic_objects = depset(compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True, gcno_files = rdc_pic_objects_gcno)) if use_rdc else depset([])
+    empty_compile_outputs = struct(objects = [], gcno_files = [])
+    compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False) if not use_rdc else empty_compile_outputs
+    pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False) if not use_rdc else empty_compile_outputs
+    rdc_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True) if use_rdc else empty_compile_outputs
+    rdc_pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True) if use_rdc else empty_compile_outputs
+    objects = depset(compile_outputs.objects)
+    pic_objects = depset(pic_compile_outputs.objects)
+    rdc_objects = depset(rdc_compile_outputs.objects)
+    rdc_pic_objects = depset(rdc_pic_compile_outputs.objects)
 
     # if rdc is enabled for this `cuda_library`, then we need to do a pass of device link further.
     rdc_dlink_inputs = None
@@ -161,17 +162,17 @@ def _cuda_library_impl(ctx):
     transitive_gcno = []
     if not use_rdc:
         if lib != None:
-            direct_gcno.extend(objects_gcno)
+            direct_gcno.extend(compile_outputs.gcno_files)
             transitive_gcno.extend([c.gcno_files for c in coverage_deps])
         if pic_lib != None:
-            direct_gcno.extend(pic_objects_gcno)
+            direct_gcno.extend(pic_compile_outputs.gcno_files)
             transitive_gcno.extend([c.pic_gcno_files for c in coverage_deps])
     else:
         if lib != None:
-            direct_gcno.extend(rdc_objects_gcno)
+            direct_gcno.extend(rdc_compile_outputs.gcno_files)
             transitive_gcno.extend([c.rdc_gcno_files for c in coverage_deps])
         if pic_lib != None:
-            direct_gcno.extend(rdc_pic_objects_gcno)
+            direct_gcno.extend(rdc_pic_compile_outputs.gcno_files)
             transitive_gcno.extend([c.rdc_pic_gcno_files for c in coverage_deps])
     metadata_files = depset(direct = direct_gcno, transitive = transitive_gcno).to_list()
 

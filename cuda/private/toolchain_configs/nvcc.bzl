@@ -38,6 +38,27 @@ def _impl(ctx):
             prefix = "",
             extension = ".rdc.pic.o",
         ),
+        # artifact_name_pattern for coverage data files
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.coverage_data_file,
+            prefix = "",
+            extension = ".gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.pic_coverage_data_file,
+            prefix = "",
+            extension = ".pic.gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.rdc_coverage_data_file,
+            prefix = "",
+            extension = ".rdc.gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.rdc_pic_coverage_data_file,
+            prefix = "",
+            extension = ".rdc.pic.gcno",
+        ),
     ]
 
     path_separator = exec_path_separator(ctx)

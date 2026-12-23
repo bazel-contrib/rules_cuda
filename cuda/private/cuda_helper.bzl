@@ -556,6 +556,21 @@ def _get_artifact_category_from_action(action_name, use_pic = None, use_rdc = No
     else:
         fail("NotImplemented")
 
+def _get_coverage_artifact_category_from_action(action_name, use_pic = None, use_rdc = None):
+    """Query the canonical coverage data (.gcno) artifact category name."""
+    if action_name == ACTION_NAMES.cuda_compile:
+        if use_pic:
+            if use_rdc:
+                return ARTIFACT_CATEGORIES.rdc_pic_coverage_data_file
+            else:
+                return ARTIFACT_CATEGORIES.pic_coverage_data_file
+        elif use_rdc:
+            return ARTIFACT_CATEGORIES.rdc_coverage_data_file
+        else:
+            return ARTIFACT_CATEGORIES.coverage_data_file
+    else:
+        fail("NotImplemented")
+
 def _get_artifact_name(cuda_toolchain, category_name, output_basename):
     """Create the artifact name that follow the toolchain configuration.
 
@@ -797,6 +812,7 @@ cuda_helper = struct(
     create_common = _create_common,
     create_cuda_info = _create_cuda_info,
     get_artifact_category_from_action = _get_artifact_category_from_action,
+    get_coverage_artifact_category_from_action = _get_coverage_artifact_category_from_action,
     get_artifact_name = _get_artifact_name,
     create_compile_variables = _create_compile_variables,
     create_device_link_variables = _create_device_link_variables,

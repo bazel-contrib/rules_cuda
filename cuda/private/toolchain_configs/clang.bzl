@@ -56,6 +56,27 @@ def _impl(ctx):
             prefix = "",
             extension = ".rdc.pic" + obj_ext,
         ),
+        # artifact_name_pattern for coverage data files
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.coverage_data_file,
+            prefix = "",
+            extension = ".gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.pic_coverage_data_file,
+            prefix = "",
+            extension = ".pic.gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.rdc_coverage_data_file,
+            prefix = "",
+            extension = ".rdc.gcno",
+        ),
+        artifact_name_pattern(
+            category_name = ARTIFACT_CATEGORIES.rdc_pic_coverage_data_file,
+            prefix = "",
+            extension = ".rdc.pic.gcno",
+        ),
     ]
 
     path_separator = exec_path_separator(ctx)
@@ -234,7 +255,7 @@ def _impl(ctx):
 
     coverage_feature = feature(
         name = "coverage",
-        env_sets = [
+        env_sets = [] if is_windows else [
             env_set(
                 actions = [ACTION_NAMES.cuda_compile],
                 # Match Bazel's CppCompileAction: set PWD=/proc/self/cwd on Unix so clang
@@ -688,11 +709,9 @@ def _impl(ctx):
         default_compile_flags_feature,
         dbg_feature,
         opt_feature,
-    ] + ([] if is_windows else [
         coverage_feature,
         gcc_coverage_map_format_feature,
         llvm_coverage_map_format_feature,
-    ]) + [
         compile_flags_feature,
         host_compile_flags_feature,
         host_toolchain_flags_feature,
