@@ -59,12 +59,21 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: bazelbuild/setup-bazelisk@v3
+      # Cache only content-addressed raw downloads (`content_addressable`) and bazelisk binaries.
+      # Caching `~/.cache/bazel` leaks stale `output_base` (e.g. `local_config_cc`) across toolchains,
+      # and caching all of `~/.cache/bazel-repo` would also upload Bazel 9's unpacked `contents/`
+      # (`--repo_contents_cache`), which bloats cache size and can carry non-portable repo state.
       - name: Mount bazel cache
         if: ${{ !startsWith(matrix.cases.os, 'windows') }}
         uses: actions/cache@v6
         with:
-          path: ~/.cache/bazel
-          key: bazel-${{ matrix.cases.os }}-cuda-${{ matrix.cases.cuda-version }}-${{ hashFiles('.bazelversion') }}
+          path: |
+            ~/.cache/bazel-repo/content_addressable
+            ~/.cache/bazelisk
+          key: bazel-repo-build-${{ matrix.cases.os }}-cuda-${{ matrix.cases.cuda-version }}-${{ matrix.cases.source }}-${{ hashFiles('.bazelversion') }}-${{ hashFiles('MODULE.bazel', 'examples/MODULE.bazel', 'tests/integration/**/MODULE.bazel') }}
+          restore-keys: |
+            bazel-repo-build-${{ matrix.cases.os }}-cuda-${{ matrix.cases.cuda-version }}-${{ matrix.cases.source }}-${{ hashFiles('.bazelversion') }}-
+            bazel-repo-build-${{ matrix.cases.os }}-cuda-${{ matrix.cases.cuda-version }}-${{ matrix.cases.source }}-
 
       - name: Setup build environment
         uses: ./.github/actions/set-build-env
@@ -100,6 +109,10 @@ jobs:
 
       - name: Bazel build config for CI debugging
         run: echo "build --verbose_failures" >> $HOME/.bazelrc
+
+      - name: Configure bazel repository cache
+        if: ${{ !startsWith(matrix.cases.os, 'windows') }}
+        run: echo "common --repository_cache=$HOME/.cache/bazel-repo" >> $HOME/.bazelrc
 
       # Check https://bazel.build/release#support-matrix, manually unroll the the strategy matrix to avoid exploding
       # the combinations.

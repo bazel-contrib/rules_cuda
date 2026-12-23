@@ -16,7 +16,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit|${{ env.PY }}|${{ hashFiles('.pre-commit-config.yaml') }}
+          key: pre-commit|ubuntu-24.04|${{ env.PY }}|${{ hashFiles('.pre-commit-config.yaml') }}
       - uses: pre-commit/action@v3.0.1
       - uses: pre-commit-ci/lite-action@v1.2.0
         if: always()
