@@ -485,6 +485,18 @@ cuda_library_external_include_paths_flag_test(
     target_under_test = ":cpp_opts_test_lib",
 )
 
+cuda_library_external_include_paths_flag_test(
+    name = "cuda_library_dlink_external_include_paths_flag_test",
+    action_mnemonic = "CudaDeviceLink",
+    # The external path itself, not just `-isystem`, which the clang resource
+    # directory can also add. The CUDA toolkit repository is the external
+    # include of every cuda_library. Its canonical name differs across Bazel
+    # versions (`~` before 8, `+` after), so derive it from the label.
+    contain_flags = ["-isystem external/" + package_relative_label("@cuda//:invalid").repo_name],
+    target_compatible_with = ["@platforms//os:linux"],
+    target_under_test = ":examples_basic_kernel_with_flags",
+)
+
 ###################################################
 # Tests for sysroot from cc toolchain
 ###################################################
