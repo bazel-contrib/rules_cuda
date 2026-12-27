@@ -670,6 +670,8 @@ def _get_environment_variables(info, action, value):
 
     environ = {}
     for name in info.enabled:
+        if not _is_enabled(info, name):
+            continue
         s = info.selectables_info.selectables[name]
         if s.type_name == "feature":
             for es in s.env_sets:

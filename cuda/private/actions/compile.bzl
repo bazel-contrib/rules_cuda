@@ -4,6 +4,21 @@ load("//cuda/private:action_names.bzl", "ACTION_NAMES")
 load("//cuda/private:cuda_helper.bzl", "cuda_helper")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_SRCS")
 
+def make_compile_output(objects = [], gcno_files = []):
+    """Construct the structured return value of `compile()`.
+
+    Args:
+        objects: A list of compiled object `File`s.
+        gcno_files: A list of declared `.gcno` coverage note `File`s.
+
+    Returns:
+        A `struct` with `objects` and `gcno_files` fields.
+    """
+    return struct(
+        objects = objects,
+        gcno_files = gcno_files,
+    )
+
 def compile(
         ctx,
         cuda_toolchain,
@@ -13,7 +28,7 @@ def compile(
         pic = False,
         rdc = False,
         _prefix = "_objs"):
-    """Perform CUDA compilation, return compiled object files.
+    """Perform CUDA compilation, return compiled object and coverage metadata files.
 
     Notes:
 
@@ -32,7 +47,9 @@ def compile(
         _prefix: DON'T USE IT! Prefix of the output dir. Exposed for device link to redirect the output.
 
     Returns:
-        An compiled object `File`.
+        A `struct` with fields:
+            - `objects`: A list of compiled object `File`s.
+            - `gcno_files`: A list of declared `.gcno` coverage note `File`s.
     """
     actions = ctx.actions
     host_compiler = cc_common.get_tool_for_action(feature_configuration = common.cc_feature_config, action_name = CC_ACTION_NAMES.cpp_compile)
@@ -51,9 +68,14 @@ def compile(
         basename_counter[basename] += 1
         src_and_indexed_basenames.append((src, basename, basename_index))
 
-    ret = []
+    emit_coverage = cuda_helper.is_enabled(common.cuda_feature_config, "gcc_coverage_map_format")
+    coverage_artifact_category_name = (
+        cuda_helper.get_coverage_artifact_category_from_action(ACTION_NAMES.cuda_compile, pic, rdc) if emit_coverage else None
+    )
+
+    objects = []
+    gcno_files = []
     for src, basename, basename_index in src_and_indexed_basenames:
-        filename = None
         filename = cuda_helper.get_artifact_name(cuda_toolchain, artifact_category_name, basename)
 
         # Objects are placed in <_prefix>/<tgt_name>/<filename>.
@@ -63,7 +85,17 @@ def compile(
         if basename_counter[basename] > 1:
             filename = "{}/{}".format(basename_index, filename)
         obj_file = actions.declare_file("{}/{}/{}".format(_prefix, ctx.attr.name, filename))
-        ret.append(obj_file)
+        objects.append(obj_file)
+
+        outputs = [obj_file]
+        gcno_file = None
+        if emit_coverage:
+            # Both GCC and Clang (whether invoked directly or as nvcc's host compiler via -o <obj_file>)
+            # write the gcov notes file next to the output object file with its extension replaced by .gcno.
+            gcno_filename = cuda_helper.get_artifact_name(cuda_toolchain, coverage_artifact_category_name, basename)
+            gcno_file = actions.declare_file(gcno_filename, sibling = obj_file)
+            outputs.append(gcno_file)
+            gcno_files.append(gcno_file)
 
         var = cuda_helper.create_compile_variables(
             cuda_toolchain,
@@ -86,6 +118,7 @@ def compile(
             cpp_copts = common.cpp_copts,
             cpp_cxxopts = common.cpp_cxxopts,
             cpp_linkopts = common.cpp_linkopts,
+            gcov_gcno_file = gcno_file.path if gcno_file else None,
             use_pic = pic,
             use_rdc = rdc,
         )
@@ -98,10 +131,13 @@ def compile(
         actions.run(
             executable = cuda_compiler,
             arguments = [args],
-            outputs = [obj_file],
+            outputs = outputs,
             inputs = depset([src], transitive = [common.headers, cc_toolchain.all_files, cuda_toolchain.all_files]),
             env = env,
             mnemonic = "CudaCompile",
             progress_message = "Compiling %s" % src.path,
         )
-    return ret
+    return make_compile_output(
+        objects = objects,
+        gcno_files = gcno_files,
+    )
