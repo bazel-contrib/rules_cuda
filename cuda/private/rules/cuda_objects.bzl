@@ -45,21 +45,21 @@ def _cuda_objects_impl(ctx):
                                                   [dep[CudaInfo].archive_rdc_pic_objects for dep in attr.deps if CudaInfo in dep])
 
     # direct outputs
-    compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False)
-    pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False)
-    rdc_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True)
-    rdc_pic_compile_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True)
-    objects = depset(compile_outputs.objects)
-    pic_objects = depset(pic_compile_outputs.objects)
-    rdc_objects = depset(rdc_compile_outputs.objects)
-    rdc_pic_objects = depset(rdc_pic_compile_outputs.objects)
+    outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = False)
+    pic_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = False)
+    rdc_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = False, rdc = True)
+    rdc_pic_outputs = compile(ctx, cuda_toolchain, cc_toolchain, src_files, common, pic = True, rdc = True)
+    objects = depset(outputs.objects)
+    pic_objects = depset(pic_outputs.objects)
+    rdc_objects = depset(rdc_outputs.objects)
+    rdc_pic_objects = depset(rdc_pic_outputs.objects)
     use_pic = _use_pic_for_binaries(ctx, cc_toolchain, common.cc_feature_config)
 
     coverage_deps = [dep[CudaCoverageInfo] for dep in attr.deps if CudaCoverageInfo in dep]
-    gcno_depset = depset(direct = compile_outputs.gcno_files, transitive = [c.gcno_files for c in coverage_deps])
-    pic_gcno_depset = depset(direct = pic_compile_outputs.gcno_files, transitive = [c.pic_gcno_files for c in coverage_deps])
-    rdc_gcno_depset = depset(direct = rdc_compile_outputs.gcno_files, transitive = [c.rdc_gcno_files for c in coverage_deps])
-    rdc_pic_gcno_depset = depset(direct = rdc_pic_compile_outputs.gcno_files, transitive = [c.rdc_pic_gcno_files for c in coverage_deps])
+    gcno_depset = depset(direct = outputs.gcno_files, transitive = [c.gcno_files for c in coverage_deps])
+    pic_gcno_depset = depset(direct = pic_outputs.gcno_files, transitive = [c.pic_gcno_files for c in coverage_deps])
+    rdc_gcno_depset = depset(direct = rdc_outputs.gcno_files, transitive = [c.rdc_gcno_files for c in coverage_deps])
+    rdc_pic_gcno_depset = depset(direct = rdc_pic_outputs.gcno_files, transitive = [c.rdc_pic_gcno_files for c in coverage_deps])
 
     compilation_ctx = cc_common.create_compilation_context(
         headers = common.headers,

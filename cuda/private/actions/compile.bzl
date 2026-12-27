@@ -4,6 +4,21 @@ load("//cuda/private:action_names.bzl", "ACTION_NAMES")
 load("//cuda/private:cuda_helper.bzl", "cuda_helper")
 load("//cuda/private:rules/common.bzl", "ALLOW_CUDA_SRCS")
 
+def make_compile_output(objects = [], gcno_files = []):
+    """Construct the structured return value of `compile()`.
+
+    Args:
+        objects: A list of compiled object `File`s.
+        gcno_files: A list of declared `.gcno` coverage note `File`s.
+
+    Returns:
+        A `struct` with `objects` and `gcno_files` fields.
+    """
+    return struct(
+        objects = objects,
+        gcno_files = gcno_files,
+    )
+
 def compile(
         ctx,
         cuda_toolchain,
@@ -122,7 +137,7 @@ def compile(
             mnemonic = "CudaCompile",
             progress_message = "Compiling %s" % src.path,
         )
-    return struct(
+    return make_compile_output(
         objects = objects,
         gcno_files = gcno_files,
     )
