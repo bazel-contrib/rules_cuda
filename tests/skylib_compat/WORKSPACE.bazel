@@ -1,0 +1,38 @@
+# WORKSPACE setup that keeps the bazel_skylib version rules_cuda_dependencies() installs, to check that
+# @rules_cuda//cuda:bzl_srcs still analyzes with it. Run with Bazel 7 and --noenable_bzlmod.
+workspace(name = "rules_cuda_skylib_compat")
+
+load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+local_repository(
+    name = "rules_cuda",
+    path = "../..",
+)
+
+# rules_cuda's .bzl files load rules_cc and bazel_features.
+http_archive(
+    name = "bazel_features",
+    sha256 = "790b660c9cb35adb91071a4f6e62d29988a7383cbb948b39aa7c0065eea1e035",
+    strip_prefix = "bazel_features-1.54.1",
+    url = "https://github.com/bazel-contrib/bazel_features/releases/download/v1.54.1/bazel_features-v1.54.1.tar.gz",
+)
+
+# bazel_features_deps() would also install bazel_skylib 1.6.1, so only add its own repos.
+load("@bazel_features//private:repos.bzl", "bazel_features_repos")
+
+bazel_features_repos()
+
+http_archive(
+    name = "rules_cc",
+    sha256 = "458b658277ba51b4730ea7a2020efdf1c6dcadf7d30de72e37f4308277fa8c01",
+    strip_prefix = "rules_cc-0.2.16",
+    url = "https://github.com/bazelbuild/rules_cc/releases/download/0.2.16/rules_cc-0.2.16.tar.gz",
+)
+
+load("@rules_cc//cc:extensions.bzl", "compatibility_proxy_repo")
+
+compatibility_proxy_repo()
+
+load("@rules_cuda//cuda:repositories.bzl", "rules_cuda_dependencies")
+
+rules_cuda_dependencies()
