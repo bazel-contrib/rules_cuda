@@ -36,6 +36,26 @@ environment_test = unittest.make(
     },
 )
 
+def _tmp_test_impl(ctx):
+    env = unittest.begin(ctx)
+    features = config_helper.configure_features(
+        selectables = ctx.attr.config[CudaToolchainConfigInfo].features,
+        requested_features = ["nvcc_compile_env"],
+    )
+    expected = {"TEMP": ctx.attr.tmp, "TMP": ctx.attr.tmp} if ctx.attr.tmp else {}
+    for action in [ACTION_NAMES.cuda_compile, ACTION_NAMES.device_link]:
+        action_env = config_helper.get_environment_variables(features, action, struct())
+        asserts.equals(env, expected, {k: v for k, v in action_env.items() if k in ["TEMP", "TMP"]})
+    return unittest.end(env)
+
+tmp_test = unittest.make(
+    _tmp_test_impl,
+    attrs = {
+        "config": attr.label(mandatory = True, providers = [CudaToolchainConfigInfo]),
+        "tmp": attr.string(),
+    },
+)
+
 def _runtime_libraries_test_impl(ctx):
     env = unittest.begin(ctx)
     toolkit = ctx.attr.toolkit[CudaToolkitInfo]

@@ -27,7 +27,6 @@ cuda_toolchain_config(
     name = "nvcc-local-config",
     cuda_toolkit = ":cuda-toolkit",
     exec_path_separator = ";",  # MSVC executes only on Windows.
-    msvc_env_tmp = "%{env_tmp}",
     # %{nvcc_version_major_line}
     # %{nvcc_version_minor_line}
     toolchain_identifier = "nvcc",
