@@ -100,9 +100,9 @@ pushd "$this_dir/toolchain_redist_json_cross_major"
     done
 
     cross_major_args=(--enable_bzlmod --@rules_cuda//cuda:archs=sm_80 "${redist_platform_args[@]}")
-    env -u CUDA_REDIST_VERSION_OVERRIDE bazel build //:kernel_lib \
+    env -u CUDA_REDIST_VERSION_OVERRIDE bazel build //:kernel_lib //:profiler_lib \
         --@rules_cuda//cuda:compiler=nvcc --@rules_cuda//cuda:version=12.8.1 "${cross_major_args[@]}"
-    env -u CUDA_REDIST_VERSION_OVERRIDE bazel build //:kernel_lib \
+    env -u CUDA_REDIST_VERSION_OVERRIDE bazel build //:kernel_lib //:profiler_lib \
         --@rules_cuda//cuda:compiler=nvcc --@rules_cuda//cuda:version=13.0.1 "${cross_major_args[@]}"
     env -u CUDA_REDIST_VERSION_OVERRIDE bazel build //:kernel_lib \
         --@rules_cuda//cuda:compiler=nvcc --@rules_cuda//cuda:version= "${cross_major_args[@]}"

@@ -20,6 +20,7 @@ cuda.redist_json(
         "curand",
         "nvcc",
         "nvvm",
+        "profiler_api",
     ],
     platforms = [
         "linux-x86_64",
@@ -34,6 +35,7 @@ cuda.redist_json(
         "cudart",
         "curand",
         "nvcc",
+        "profiler_api",
     ],
     platforms = [
         "linux-x86_64",

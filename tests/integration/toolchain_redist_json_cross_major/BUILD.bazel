@@ -14,3 +14,20 @@ cuda_library(
     tags = ["manual"],
     deps = ["@cuda//:cuda_runtime"],
 )
+
+write_file(
+    name = "profiler",
+    out = "profiler.cu",
+    content = [
+        "#include <cudaProfiler.h>",
+        "#include <cuda_profiler_api.h>",
+        "void profile() { cudaProfilerStart(); }",
+    ],
+)
+
+cuda_library(
+    name = "profiler_lib",
+    srcs = [":profiler"],
+    tags = ["manual"],
+    deps = ["@cuda//:profiler_api"],
+)
