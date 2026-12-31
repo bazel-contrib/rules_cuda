@@ -26,3 +26,9 @@ def any_or_first(*paths):
     if exists:
         return exists[0]
     return paths[0]
+
+def component_dlls(component, dll):
+    return if_deliverable_cuda_toolkit([
+        "{}/{}/{}".format(component, directory, dll)
+        for directory in ["bin/x64", "bin/arm64", "bin", "lib"]
+    ])

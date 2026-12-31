@@ -3,14 +3,14 @@ cc_import_versioned_sos(
     shared_library = "%{component_name}/%{libpath}/libcufft.so",
 )
 
-cc_import(
+cc_import_dll(
     name = "cufft_lib",
     interface_library = any_or_first(
         "%{component_name}/%{libpath}/x64/cufft.lib",
         "%{component_name}/%{libpath}/arm64/cufft.lib",
         "%{component_name}/%{libpath}/cufft.lib",
     ),
-    system_provided = 1,
+    shared_library = component_dlls("%{component_name}", "cufft64_*.dll"),
     target_compatible_with = ["@platforms//os:windows"],
 )
 
@@ -19,14 +19,14 @@ cc_import_versioned_sos(
     shared_library = "%{component_name}/%{libpath}/libcufftw.so",
 )
 
-cc_import(
+cc_import_dll(
     name = "cufftw_lib",
     interface_library = any_or_first(
         "%{component_name}/%{libpath}/x64/cufftw.lib",
         "%{component_name}/%{libpath}/arm64/cufftw.lib",
         "%{component_name}/%{libpath}/cufftw.lib",
     ),
-    system_provided = 1,
+    shared_library = component_dlls("%{component_name}", "cufftw64_*.dll"),
     target_compatible_with = ["@platforms//os:windows"],
 )
 

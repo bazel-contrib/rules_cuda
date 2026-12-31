@@ -1,0 +1,3 @@
+load(":cc_import_dll_test.bzl", "cc_import_dll_tests")
+
+cc_import_dll_tests()

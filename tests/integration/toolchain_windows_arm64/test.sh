@@ -34,6 +34,10 @@ for target in cuda_runtime cudadevrt_lib cuda; do
     [[ "$library" != *lib/x64/* ]]
 done
 
+# Binaries that link a component need its DLL next to them.
+dll=$(bazel query "filter(windows_arm64, labels(shared_library, deps(@cuda//:curand)))" --enable_bzlmod)
+[[ "$dll" == *bin/arm64/curand64_*.dll* ]]
+
 # Check default and versioned Windows registrations. Neither may require
 # x86_64 on either the execution or target platform.
 for target in \
