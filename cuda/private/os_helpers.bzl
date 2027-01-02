@@ -73,3 +73,24 @@ def cc_import_static_and_versioned_so(name, static_library, shared_library, **kw
         shared_library = soname_versioned_so(shared_library),
         **kwargs
     )
+
+def cc_import_dll(name, shared_library, interface_library = None, **kwargs):
+    """Creates a cc_import with a DLL and its import library.
+
+    Bazel puts the DLL next to the binaries that link it. If no DLL matches, the
+    system has to provide it.
+
+    Args:
+        name: Name of the cc_import.
+        shared_library: Glob patterns of the DLL.
+        interface_library: Path of the import library, None for a DLL that another DLL loads.
+        **kwargs: Additional arguments forwarded to cc_import.
+    """
+    dlls = native.glob(shared_library, allow_empty = True)
+    cc_import(
+        name = name,
+        interface_library = interface_library,
+        shared_library = dlls[0] if dlls else None,
+        system_provided = not dlls,
+        **kwargs
+    )

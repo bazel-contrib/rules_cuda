@@ -3,14 +3,14 @@ cc_import_versioned_sos(
     shared_library = "%{component_name}/%{libpath}/libnvjpeg.so",
 )
 
-cc_import(
+cc_import_dll(
     name = "nvjpeg_lib",
     interface_library = any_or_first(
         "%{component_name}/%{libpath}/x64/nvjpeg.lib",
         "%{component_name}/%{libpath}/arm64/nvjpeg.lib",
         "%{component_name}/%{libpath}/nvjpeg.lib",
     ),
-    system_provided = 1,
+    shared_library = component_dlls("%{component_name}", "nvjpeg64_*.dll"),
     target_compatible_with = ["@platforms//os:windows"],
 )
 

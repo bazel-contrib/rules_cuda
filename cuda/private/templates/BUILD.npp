@@ -35,14 +35,17 @@ _NPP_LIBS = {
 ]
 
 [
-    cc_import(
+    cc_import_dll(
         name = name + "_lib",
         interface_library = any_or_first(
             "%{component_name}/%{libpath}/x64/{}.lib".format(name),
             "%{component_name}/%{libpath}/arm64/{}.lib".format(name),
             "%{component_name}/%{libpath}/{}.lib".format(name),
         ),
-        system_provided = 1,
+        shared_library = component_dlls(
+            "%{component_name}",
+            "{}64_*.dll".format(name),
+        ),
         target_compatible_with = ["@platforms//os:windows"],
     )
     for name in _NPP_LIBS.keys()

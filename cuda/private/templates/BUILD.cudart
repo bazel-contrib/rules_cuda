@@ -32,14 +32,19 @@ cc_library(
     )
 ]
 
-cc_import(
+cc_import_dll(
     name = "cudart_lib",
     interface_library = any_or_first(
         "%{component_name}/%{libpath}/x64/cudart.lib",
         "%{component_name}/%{libpath}/arm64/cudart.lib",
         "%{component_name}/%{libpath}/cudart.lib",
     ),
-    system_provided = 1,
+    # Since CUDA 13, cudart.lib loads the runtime of the driver instead of this DLL.
+    shared_library = if_cuda_toolkit_version_ge(
+        (13, 0),
+        [],
+        component_dlls("%{component_name}", "cudart64_*.dll"),
+    ),
     target_compatible_with = ["@platforms//os:windows"],
 )
 

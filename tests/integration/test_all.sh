@@ -139,6 +139,11 @@ pushd "$this_dir/toolchain_redist_json_cross_major"
     crt_comp_13=$(env -u CUDA_REDIST_VERSION_OVERRIDE bazel cquery 'deps(@cuda_crt//:crt_headers, 2)' \
         --@rules_cuda//cuda:version=13.0.1 "${cross_major_args[@]}")
     if ! grep -Eq 'cuda_crt_(linux|windows)_[^/]+_13_0_1//' <<< "$crt_comp_13"; then exit 1; fi
+    # Windows binaries need the cudart DLL of CUDA 12. Since CUDA 13 the driver has the runtime.
+    cudart_dlls=$(env -u CUDA_REDIST_VERSION_OVERRIDE bazel query \
+        'labels(shared_library, deps(@cuda//:cuda_runtime))' --enable_bzlmod)
+    if ! [[ $cudart_dlls == *_12_8_1//:cudart/bin/cudart64_12.dll* ]]; then exit 1; fi
+    if [[ $cudart_dlls == *cudart64_13.dll* ]]; then exit 1; fi
     bazel clean && bazel shutdown
 popd
 fi
