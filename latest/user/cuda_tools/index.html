@@ -1,0 +1,1278 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../compute_sanitizer/">
+      
+      
+        <link rel="next" href="../../developer/toolchain_repositories/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Profiling and binary tools - rules_cuda: Starlark implementation of bazel rules for CUDA</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#profiling-and-binary-tools" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="rules_cuda: Starlark implementation of bazel rules for CUDA" class="md-header__button md-logo" aria-label="rules_cuda: Starlark implementation of bazel rules for CUDA" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            rules_cuda: Starlark implementation of bazel rules for CUDA
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Profiling and binary tools
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="indigo"  aria-hidden="true"  type="radio" name="__palette" id="__palette_0">
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/bazel-contrib/rules_cuda" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../user_docs/" class="md-tabs__link">
+          
+  
+  
+  User
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../developer/toolchain_repositories/" class="md-tabs__link">
+          
+  
+  
+  Developer
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="rules_cuda: Starlark implementation of bazel rules for CUDA" class="md-nav__button md-logo" aria-label="rules_cuda: Starlark implementation of bazel rules for CUDA" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    rules_cuda: Starlark implementation of bazel rules for CUDA
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/bazel-contrib/rules_cuda" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user_docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../toolchain_config_docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configure the toolchain
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compute_sanitizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compute Sanitizer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling and binary tools
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling and binary tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#trace-the-kernels-a-test-launches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trace the kernels a test launches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-the-workload-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select the workload process
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile kernels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-an-existing-kernel-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read an existing kernel report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replay-and-completion-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay and completion checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-device-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect device code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-toolkit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the toolkit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disk-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disk usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-compilation-and-remote-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross compilation and remote execution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#execution-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Execution requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developer
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/toolchain_repositories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Toolchain Repositories
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/providers_docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/developer_docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule Authoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#trace-the-kernels-a-test-launches" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trace the kernels a test launches
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-the-workload-process" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select the workload process
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile kernels
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-an-existing-kernel-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read an existing kernel report
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replay-and-completion-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replay and completion checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-device-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect device code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-toolkit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the toolkit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#disk-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disk usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-compilation-and-remote-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross compilation and remote execution
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#execution-requirements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Execution requirements
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="profiling-and-binary-tools">Profiling and binary tools</h1>
+<p>Run tests under <a href="https://docs.nvidia.com/nsight-systems/">Nsight Systems</a> and
+<a href="https://docs.nvidia.com/nsight-compute/">Nsight Compute</a> with Bazel's <code>--run_under</code>
+option, and inspect compiled device code with <code>cuobjdump</code> and <code>nvdisasm</code>. The launchers
+currently support Linux. They use the tool from the configured CUDA toolkit, together
+with the files the tool needs beside its executable. They do not search <code>PATH</code> for another
+installation.</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Tool</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@rules_cuda//tools/nsys</code></td>
+<td>Nsight Systems</td>
+<td>Trace which kernels and API calls run</td>
+</tr>
+<tr>
+<td><code>@rules_cuda//tools/ncu</code></td>
+<td>Nsight Compute</td>
+<td>Collect per-kernel performance counters</td>
+</tr>
+<tr>
+<td><code>@rules_cuda//tools/ncu:sudo</code></td>
+<td>Nsight Compute</td>
+<td>Explicit local profiling through sudo</td>
+</tr>
+<tr>
+<td><code>@rules_cuda//tools/cuobjdump</code></td>
+<td><code>cuobjdump</code></td>
+<td>List and dump embedded device code</td>
+</tr>
+<tr>
+<td><code>@rules_cuda//tools/nvdisasm</code></td>
+<td><code>nvdisasm</code></td>
+<td>Disassemble a cubin</td>
+</tr>
+</tbody>
+</table>
+<p>Each launcher passes its arguments through to the tool. For child-process profiling,
+pass <code>--target-processes all</code> to <code>ncu</code> explicitly. <code>cuobjdump</code> also
+includes <code>nvdisasm</code> on its runtime search path because dumping SASS invokes it.</p>
+<h2 id="trace-the-kernels-a-test-launches">Trace the kernels a test launches</h2>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/nsys profile --trace=cuda --stats=true --force-overwrite=true -o /tmp/report'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p><code>--stats=true</code> prints summaries such as <code>cuda_gpu_kern_sum</code>, which lists each kernel that
+ran and how many times. This answers "does this test reach that kernel?" without
+instrumenting the code. Give each concurrent test/run a distinct report prefix.
+Give <code>-o</code> a writable path: a test's working directory is not a
+good place for the report. Use <code>--test_output=all</code> to see the summary.</p>
+<p>Do not combine Nsight Systems or Nsight Compute with
+<a href="../compute_sanitizer/">Compute Sanitizer</a> in one run. They use overlapping CUDA
+instrumentation interfaces, so run them as separate invocations.</p>
+<h2 id="select-the-workload-process">Select the workload process</h2>
+<p>Whole-process traces can include model preparation, autotuning and other GPU work
+before the application starts processing inputs. Attribute kernels to their process
+and measurement phase before selecting a hotspot. For example, a kernel in an engine
+builder may never execute in the application's inference process.</p>
+<p>When the test launches a separate GPU worker, restrict NCU collection to that worker's
+executable name as well as the kernel:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/ncu --target-processes all --target-processes-filter my_gpu_worker --kernel-name regex:my_kernel --launch-skip 10 --launch-count 3 --set basic'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p>Replace <code>my_gpu_worker</code> with the executable name observed in the trace. The launcher
+passes these filters through; it does not infer the workload process. Skipping launches
+can avoid some setup work, but does not by itself establish a steady-state region.</p>
+<h2 id="profile-kernels">Profile kernels</h2>
+<p>The test process must already have permission to read GPU performance counters on
+its execution machine. <code>--run_under</code> selects the profiler; it does not grant that
+permission. With counter access configured, run:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/ncu --target-processes all --set basic --kernel-name regex:my_kernel'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p><code>--set basic</code> collects hardware metrics; <code>--section LaunchStats</code> requests launch
+statistics instead. Many systems restrict counter access to administrators and report
+<code>ERR_NVGPUCTRPERM</code>; see NVIDIA's
+<a href="https://developer.nvidia.com/ERR_NVGPUCTRPERM">ERR_NVGPUCTRPERM</a> guidance. This is a
+permission requirement on the machine that runs the test, not something these rules
+change. A permission-denied run is a failed profiling attempt, even if the application's
+own checks pass.</p>
+<p>For an interactive local run on a restricted machine, use the explicit sudo wrapper.
+Bazel builds as your normal user; only the profiler and application run through sudo:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/ncu:sudo --set basic --kernel-name regex:my_kernel'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_binary
+</code></pre></div>
+<p>This keeps the GPU binary as the Bazel target and can prompt for authentication.
+The ordinary <code>ncu</code> target never invokes sudo, including after a permission error.
+Both variants preserve the profiler's exit code and pass its options through unchanged.</p>
+<p>For local test actions, sudo must be authorized noninteractively in the test's actual
+execution context, including permission to preserve its environment. Disable sandboxed
+and remote test execution for this explicit elevated run:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--strategy<span class="o">=</span><span class="nv">TestRunner</span><span class="o">=</span><span class="nb">local</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/ncu:sudo --set basic --kernel-name regex:my_kernel'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p>The wrapper uses <code>sudo -E</code> to request the Bazel test/runfiles environment and adds
+<code>-n</code> when <code>TEST_SRCDIR</code> identifies a test process. Authentication or policy failures
+fail the test instead of prompting. A terminal's cached sudo authorization may not be
+available to Bazel test processes. Sudo's environment filtering, including removal of
+loader variables, still applies.</p>
+<p>When authorization is tied to your terminal, generate a launcher and execute it from
+that terminal. This also works with a Bazel test target and retains its test environment:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">profile_dir</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="s2">"</span>
+bazel<span class="w"> </span>run<span class="w"> </span>--script_path<span class="o">=</span><span class="s2">"</span><span class="nv">$profile_dir</span><span class="s2">/run.sh"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s2">"@rules_cuda//tools/ncu:sudo --target-processes all --set basic --export </span><span class="nv">$profile_dir</span><span class="s2">/kernels"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+sudo<span class="w"> </span>-v
+<span class="s2">"</span><span class="nv">$profile_dir</span><span class="s2">/run.sh"</span>
+</code></pre></div>
+<p>Generating the script builds without executing the test. Running it executes the test
+locally, without using Bazel's test-result cache. The directory retains the script and
+report; remove it after use. Sudo policy must still permit the requested environment.</p>
+<p>The application also runs with elevated credentials. Its engine/cache/lock paths can
+conflict with files from ordinary runs, even when the report path is unique. Use
+application-supported per-run paths for those files and restore ownership of the
+outputs you need afterward. The profiler's <code>--export</code> option isolates its report, not
+the application's caches. Do not delete a shared lock or change filesystem protection
+policy to make a profiling run proceed.</p>
+<p>Use your project's usual CUDA architecture and build flags. The <code>:sudo</code> wrapper is
+an explicit local convenience, not a way to provision worker privileges. For CI or
+remote execution, configure counter access on the worker and use the ordinary <code>ncu</code>
+target; a sudo prompt on the client cannot grant permissions to a remote test.</p>
+<h2 id="read-an-existing-kernel-report">Read an existing kernel report</h2>
+<p>Report import runs without GPU counter access or sudo:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span>run<span class="w"> </span>@rules_cuda//tools/ncu<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--import<span class="w"> </span>/absolute/path/to/kernels.ncu-rep<span class="w"> </span>--page<span class="w"> </span>raw<span class="w"> </span>--csv<span class="w"> </span>&gt;<span class="w"> </span>metrics.csv
+</code></pre></div>
+<p>Import mode rejects profiling-only options such as <code>--target-processes</code>; the launcher
+does not inject them. CSV layout and metric units depend on the Nsight Compute version,
+so inspect the header and units when parsing it. Raw CSV can use one kernel per row
+with metrics as columns and a separate units row, rather than one metric per row.
+Validate the requested numeric counters for each captured launch; a nonempty CSV is
+not sufficient. Keep the original report so it can be re-exported without recollection.
+Check the profiler's exit status and
+that the report contains the intended kernels; application success alone does not
+establish that counters were collected.</p>
+<p>For short diagnostic captures, restrict kernel names and use <code>--launch-count</code> to bound
+collection. Replay adds overhead, so do not treat instrumented application latency as
+normal throughput. Record the selected <code>--cache-control</code> and <code>--clock-control</code> settings
+when comparing results; cache reuse and GPU clock changes can affect the comparison.</p>
+<h2 id="replay-and-completion-checks">Replay and completion checks</h2>
+<p>Kernel replay can change timing and interactions with asynchronous producers or IPC.
+Compare failures with an ordinary run before attributing them to application memory
+handling. Application replay can help investigate replay sensitivity, but requires
+repeatable execution and kernel matching; it is not a general fix for nondeterministic
+workloads. Check the installed tool's supported replay options.</p>
+<p>Bazel's test timeout includes application setup, collection and report flushing. Allow
+for profiler overhead, or prepare expensive inputs before starting the capture. A
+forced shutdown and a partial report do not establish successful profiling. Conversely,
+an application can exit zero while NCU reports that no kernels matched. Require the
+application's own completion checks, a report containing the intended kernels and the
+requested counters. Preserve logs and actual exit codes for unsuccessful attempts.</p>
+<h2 id="inspect-device-code">Inspect device code</h2>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span>run<span class="w"> </span>@rules_cuda//tools/cuobjdump<span class="w"> </span>--<span class="w"> </span>--list-elf<span class="w"> </span>/absolute/path/to/binary
+bazel<span class="w"> </span>run<span class="w"> </span>@rules_cuda//tools/cuobjdump<span class="w"> </span>--<span class="w"> </span>--dump-resource-usage<span class="w"> </span>/absolute/path/to/binary
+bazel<span class="w"> </span>run<span class="w"> </span>@rules_cuda//tools/cuobjdump<span class="w"> </span>--<span class="w"> </span>--dump-sass<span class="w"> </span>/absolute/path/to/binary
+bazel<span class="w"> </span>run<span class="w"> </span>@rules_cuda//tools/nvdisasm<span class="w"> </span>--<span class="w"> </span>--print-code<span class="w"> </span>/absolute/path/to/file.cubin
+</code></pre></div>
+<p><code>bazel run</code> starts in the runfiles tree, so pass absolute paths to files you built. Compare
+the kernel names from <code>cuobjdump</code> with those from the <code>nsys</code> summary to find kernels that no
+test launched.</p>
+<h2 id="configure-the-toolkit">Configure the toolkit</h2>
+<p>For a local CUDA toolkit, use the <a href="../../#toolchain-detection">toolchain setup</a>. The
+installation must contain <code>bin/cuobjdump</code>, <code>bin/nvdisasm</code>, <code>bin/nsys</code> and <code>bin/ncu</code>, together
+with the Nsight directories those links point into. Only the tools you launch and their dependencies are required.
+The local layout follows NVIDIA's redistributable archives; installs that keep Nsight outside
+the toolkit directory are not supported.</p>
+<p>For a hermetic toolkit, the components map to NVIDIA's <code>cuda_cuobjdump</code>, <code>cuda_nvdisasm</code>,
+<code>nsight_systems</code> and <code>nsight_compute</code> redistributables. All four tools are opt-in and excluded when <code>components</code> is omitted.
+<code>cuobjdump</code> requires both the <code>cuobjdump</code> and <code>nvdisasm</code> components.
+Nsight archives can exceed a gigabyte, so enable only the tools you need.
+Because an explicit list replaces the default, include every component your build needs:</p>
+<div class="highlight"><pre><span></span><code><span class="n">cuda</span><span class="o">.</span><span class="n">redist_json</span><span class="p">(</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"cuda_13_2_0"</span><span class="p">,</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="s2">"13.2.0"</span><span class="p">,</span>
+    <span class="n">platforms</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"linux-x86_64"</span><span class="p">],</span>
+    <span class="n">components</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">"cccl"</span><span class="p">,</span> <span class="s2">"crt"</span><span class="p">,</span> <span class="s2">"cudart"</span><span class="p">,</span> <span class="s2">"nvcc"</span><span class="p">,</span> <span class="s2">"nvvm"</span><span class="p">,</span>
+        <span class="s2">"cuobjdump"</span><span class="p">,</span> <span class="s2">"nvdisasm"</span><span class="p">,</span> <span class="s2">"nsight_systems"</span><span class="p">,</span> <span class="s2">"nsight_compute"</span><span class="p">,</span>
+    <span class="p">],</span>
+<span class="p">)</span>
+</code></pre></div>
+<h2 id="disk-usage">Disk usage</h2>
+<p>Enabling a tool registers its repository; ordinary CUDA header consumers do not depend
+on these tools. Selecting a launcher fetches its component. Explicitly selecting the
+aggregate <code>@cuda//:cuda_all_files</code> also fetches all configured components, including tools.
+NVIDIA's archives must be downloaded in full. After extraction, the Nsight Systems
+repository removes its bundled installer copies (<code>.packages</code>). The launcher runfiles omit
+Nsight Compute's GUI/docs and Nsight Systems' GUI/WebEngine resources. This reduces
+sandbox and remote-execution inputs; pruning installers also reduces the extracted
+repository size. Neither changes the full vendor archive retained in Bazel's repository cache.</p>
+<p>Nsight Systems writes <code>.nsys-rep</code> captures; <code>--stats=true</code> also creates a SQLite export.
+Keep the original <code>.nsys-rep</code> when retaining evidence. SQLite exports can be regenerated
+from it; after validating an analysis, remove unneeded exports to reduce disk use.
+The launcher does not delete user reports or their derived analysis files.</p>
+<p>Use a short representative workload and select only the trace domains you need.
+For CUDA-only inspection, <code>--sample=none --cpuctxsw=none</code> avoids unrelated CPU samples
+and context-switch events. Keep reports in a dedicated temporary directory when you
+only need the printed statistics:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">report_dir</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="s2">"</span>
+<span class="nb">trap</span><span class="w"> </span><span class="s1">'rm -rf -- "$report_dir"'</span><span class="w"> </span>EXIT
+bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s2">"@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o </span><span class="nv">$report_dir</span><span class="s2">/report"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p>For sandboxed or remote tests, Nsight Systems can expand the worker's output directory
+itself. Bazel retains these reports as undeclared test outputs:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--cache_test_results<span class="o">=</span>no<span class="w"> </span>--test_output<span class="o">=</span>all<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--run_under<span class="o">=</span><span class="s1">'@rules_cuda//tools/nsys profile --trace=cuda --sample=none --cpuctxsw=none --stats=true -o /%q{TEST_UNDECLARED_OUTPUTS_DIR}/report'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>//path/to:gpu_test
+</code></pre></div>
+<p>The leading <code>/</code> makes the path absolute before substitution (the expanded Linux path
+starts with <code>//</code>, which is valid here). Without it, some versions resolve the macro
+relative to the test working directory and fall back to <code>/tmp</code>.
+The <code>%q{ENV_VAR}</code> substitution is performed by Nsight Systems on the worker, rather
+than by your shell on the client. See the <a href="https://docs.nvidia.com/nsight-systems/UserGuide/">Nsight Systems output option</a>.
+For other report layouts, use a wrapper that places retained reports in
+<code>TEST_UNDECLARED_OUTPUTS_DIR</code> and temporary files in <code>TEST_TMPDIR</code>.
+Use separate output paths per test/shard/attempt to avoid collisions. The launchers
+leave report retention and cleanup to the caller.</p>
+<h2 id="cross-compilation-and-remote-execution">Cross compilation and remote execution</h2>
+<p>A profiler must match the CPU architecture of the machine <strong>running the test</strong>.
+The CUDA compiler may run on a different execution platform. With Bazel 9's default
+<code>--incompatible_bazel_test_exec_run_under</code>, <code>bazel test --run_under</code> builds the launcher
+and its runtime dependencies for the test execution platform. <code>bazel run</code> instead uses
+the target configuration. Configure both architectures in <code>cuda.redist_json.platforms</code>
+and register the execution platforms and cross compiler appropriate to your workers.</p>
+<p>For example, an x86 build worker can compile an ARM GPU test while its <code>--run_under</code>
+profiler resolves to the ARM toolkit on a GPU worker. Setting CUDA's
+<code>--@rules_cuda//cuda:exec_platform=linux-x86_64</code> pins the compiler components; it does
+not replace the test's execution-platform CPU constraint. Worker scheduling properties
+alone do not change Bazel's platform CPU constraints.</p>
+<p>The optional <a href="https://github.com/bazel-contrib/rules_cuda/tree/main/tests/integration/profiling_tools"><code>tests/integration/profiling_tools</code></a>
+workspace contains a real kernel fixture and separate x86/ARM test execution targets.
+It keeps device constraints on the test action, allowing compile/link actions to stay
+on the compiler execution platform. It is manual because it requires a real GPU,
+driver, and profiling permissions.</p>
+<h2 id="execution-requirements">Execution requirements</h2>
+<p>The execution environment must provide a supported NVIDIA GPU and driver. As with
+<code>--run_under</code> for any tool, this does not configure GPU scheduling, remote workers or sandbox
+device access; use your existing GPU test execution configuration. Nsight Systems may also
+need kernel settings such as <code>perf_event_paranoid</code> for CPU sampling.</p>
+<p>The ordinary utility suite tests argument forwarding, quoting, exit-status propagation and
+runfiles lookup with a fake tool, without CUDA or a GPU.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
