@@ -1,0 +1,4 @@
+cc_library(
+    name = "profiler_api",
+    deps = [":%{component_name}_headers"],
+)
