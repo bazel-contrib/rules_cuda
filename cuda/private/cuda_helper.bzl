@@ -694,6 +694,7 @@ def _create_device_link_variables(
         include_paths = [],
         quote_include_paths = [],
         system_include_paths = [],
+        external_include_paths = [],
         use_pic = False):
     """Returns variables used for `device_link` actions.
 
@@ -712,6 +713,7 @@ def _create_device_link_variables(
         include_paths: Include paths used when compiling the device-link stub.
         quote_include_paths: Quote include paths used by the device-link stub.
         system_include_paths: System include paths used by the device-link stub.
+        external_include_paths: External include paths used by the device-link stub (when the external_include_paths feature is enabled).
         use_pic: whether to compile for position independent code.
     """
     arch_specs = cuda_archs_info.arch_specs
@@ -730,6 +732,8 @@ def _create_device_link_variables(
     optional_variables = {}
     if sysroot != None:
         optional_variables["sysroot"] = sysroot
+    if external_include_paths:
+        optional_variables["external_include_paths"] = external_include_paths
 
     return struct(
         arch_specs = arch_specs,
